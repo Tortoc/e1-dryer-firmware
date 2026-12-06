@@ -129,6 +129,11 @@ firmware was studied only as a specification; that analysis is not part
 of this repository, so some references to `analysis/` in the work log point
 to material that is not published.
 
+## Contributing
+
+Bug reports, measurements, translations and pull requests are welcome,
+including AI-assisted ones. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## License
 
 Copyright © the e1-dryer-firmware authors. Licensed under the
