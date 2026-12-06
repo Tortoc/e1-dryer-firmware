@@ -1,0 +1,9 @@
+# Name,    Typ,  Untertyp, Offset,   Größe
+# 4 MB Flash: zwei App-Slots für OTA; „bilder“ (roh): 0x00000 Firmware für
+# den E1 (bis 480 KiB), 0x80000 Backup des kompletten STM32-Flashs (512 KiB).
+nvs,       data, nvs,      0x9000,   0x6000
+otadata,   data, ota,      0xf000,   0x2000
+phy_init,  data, phy,      0x11000,  0x1000
+ota_0,     app,  ota_0,    0x20000,  0x140000
+ota_1,     app,  ota_1,    0x160000, 0x140000
+bilder,    data, 0x40,     0x2a0000, 0x100000

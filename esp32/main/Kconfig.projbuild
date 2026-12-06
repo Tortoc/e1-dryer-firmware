@@ -1,0 +1,40 @@
+menu "E1-WLAN-Modul"
+
+config E1_UART_TX_GPIO
+    int "UART-TX (zum Header-Pin 4 RX des E1)"
+    default 4
+
+config E1_UART_RX_GPIO
+    int "UART-RX (vom Header-Pin 3 TX des E1)"
+    default 5
+
+config E1_BOOT0_GPIO
+    int "BOOT0 (Header-Pin 5), Push-Pull, Ruhe 0"
+    default 6
+
+config E1_NRST_GPIO
+    int "NRST (Header-Pin 1), Open-Drain"
+    default 7
+
+config E1_UART_BAUD
+    int "Baudrate der E1-Konsole"
+    default 115200
+
+config E1_FLASH_BAUD
+    int "Baudrate zum ROM-Bootloader beim Installieren"
+    default 460800
+    help
+        Der ROM-Bootloader des STM32 erkennt die Baudrate selbst. Schlägt
+        ein Durchgang fehl, wiederholt das Modul ihn mit 115200 Baud und
+        vollständigem Vergleich. Backups liest es immer mit 115200 Baud
+        (Lesen hat im Protokoll keine Prüfsumme).
+
+config E1_AP_SSID
+    string "Einrichtungs-Hotspot (SSID)"
+    default "E1-Trockner"
+
+config E1_AP_PASS
+    string "Einrichtungs-Hotspot (Passwort, mind. 8 Zeichen)"
+    default "e1-einrichten"
+
+endmenu

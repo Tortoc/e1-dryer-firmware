@@ -1,0 +1,958 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Weboberfläche des WLAN-Moduls. Gestaltung wie das Display des E1
+     (firmware/ui/e1_ui.c: Farben, Montserrat), Nutzerentscheidung 2026-11-17:
+     eigene schlanke Seite statt KrabeUI. Texte in den 14 Sprachen des
+     Displays (JSON-Block "texte", geprüft von test/test_web.py). -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E1 Trockner</title>
+<style>
+  @font-face { font-family: "Montserrat"; src: url("/schrift.woff2") format("woff2"); font-weight: 500; }
+  :root {
+    --hintergrund: #1A1A1A; --leiste: #141414; --linie: #3A3A3A; --flaeche: #242424;
+    --knopf: #2E2E2E; --knopf-gedrueckt: #474747; --text: #E8E8E8; --gedaempft: #9A9A9A;
+    --rot: #E5484D; --blau: #3B82F6; --gruen: #30A46C; --gelb: #F5A524; --primaer: #2F80ED;
+    --radius: 10px; --abstand: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--hintergrund); color: var(--text);
+         font: 500 15px/1.4 "Montserrat", system-ui, sans-serif; }
+  header { background: var(--leiste); border-bottom: 1px solid var(--linie);
+           padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 500; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; display: grid; gap: var(--abstand); }
+  .boxen { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--abstand); }
+  .karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius);
+           padding: 14px; display: grid; gap: 12px; }
+  .kopf { display: flex; align-items: baseline; justify-content: space-between; }
+  .kopf h2 { margin: 0; font-size: 20px; font-weight: 500; }
+  .zustand { font-size: 14px; color: var(--gedaempft); }
+  .zustand.trocknen { color: var(--gelb); } .zustand.pause { color: var(--blau); }
+  .zustand.fertig { color: var(--gruen); } .zustand.fehler, .zustand.fehlt { color: var(--rot); }
+  .temp { display: flex; align-items: center; gap: 10px; } /* wie .feuchte: Symbol, Wert links */
+  .temp .soll { margin-left: auto; }
+  .temp .wert { font-size: 44px; line-height: 1; }
+  .temp svg { width: 28px; height: 40px; flex: none; }
+  .soll { text-align: right; color: var(--gedaempft); font-size: 13px; }
+  .soll b { display: block; color: var(--text); font-weight: 500; font-size: 24px; }
+  .zeile { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .feuchte { display: flex; align-items: center; gap: 10px; }
+  .feuchte .rf { font-size: 44px; line-height: 1; } /* so groß wie die Temperatur */
+  .feuchte svg { width: 28px; height: 40px; flex: none; }
+  .klein { color: var(--gedaempft); font-size: 13px; }
+  .rest { display: flex; gap: 6px; align-items: center; }
+  .rest span.z { background: var(--hintergrund); border: 1px solid var(--linie); border-radius: 8px;
+                 padding: 4px 8px; font-size: 22px; min-width: 2.2em; text-align: center; }
+  .knoepfe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  button { font: inherit; color: var(--text); background: var(--knopf); border: 0;
+           border-radius: 8px; padding: 10px 12px; cursor: pointer; min-height: 44px; }
+  button:active { background: var(--knopf-gedrueckt); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primaer { background: var(--primaer); }
+  button.gefahr { color: var(--rot); }
+  .vorgabe { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .vorgabe select { width: 100%; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button { width: 44px; padding: 0; }
+  .stepper span { min-width: 5.2em; text-align: center; font-size: 18px; }
+  .versteckt { display: none !important; }
+  h3 { margin: 0; font-size: 16px; font-weight: 500; }
+  label { display: grid; gap: 4px; color: var(--gedaempft); font-size: 13px; }
+  input, select { font: inherit; color: var(--text); background: var(--hintergrund);
+                  border: 1px solid var(--linie); border-radius: 8px; padding: 10px; width: 100%; }
+  input[type=file] { padding: 6px; cursor: pointer; color: var(--gedaempft); }
+  input[type=file]::file-selector-button {
+    font: inherit; color: var(--text); background: var(--knopf); border: 0;
+    border-radius: 6px; padding: 8px 12px; margin-right: 10px; cursor: pointer; }
+  input[type=file]::file-selector-button:active { background: var(--knopf-gedrueckt); }
+  .formular { display: grid; gap: 10px; max-width: 440px; }
+  .netze { display: grid; gap: 6px; }
+  .netze button { text-align: left; display: flex; justify-content: space-between; }
+  .sprachen { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .sprachen button { text-align: left; }
+  .sprachen button.aktiv, .wahl button.aktiv { background: var(--primaer); }
+  .einst { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px;
+           flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--linie); }
+  .einst:first-of-type { border-top: 0; }
+  .wahl { display: flex; gap: 4px; flex-wrap: wrap; }
+  .wahl button { min-width: 64px; }
+  .chip { font-size: 13px; color: var(--gedaempft); }
+  .chip.ok { color: var(--gruen); } .chip.fehler { color: var(--rot); }
+  .meldung { min-height: 1.4em; color: var(--gedaempft); }
+  .modal-inhalt .meldung:empty { display: none; }
+  .balken { height: 6px; background: var(--hintergrund); border-radius: 3px; overflow: hidden; }
+  .balken div { height: 100%; width: 0; background: var(--primaer); transition: width .3s; }
+  .fortschritt { display: grid; gap: 6px; }
+  a button { width: 100%; }
+  .meldung.fehler { color: var(--rot); }
+  .kopf-rechts { display: flex; align-items: center; gap: 12px; }
+  .kopf-status { display: grid; justify-items: end; line-height: 1.3; }
+  .kopf-status .chip:empty { display: none; }
+  .zahnrad { width: 44px; padding: 0; display: grid; place-items: center; background: transparent; }
+  .zahnrad svg { width: 24px; height: 24px; }
+  .zahnrad.aktiv { background: var(--knopf); }
+  /* Einstellungen: Modal über der Startseite, Seitenleiste wie am Display */
+  dialog.modal { padding: 0; border: 1px solid var(--linie); border-radius: var(--radius);
+                 background: var(--hintergrund); color: var(--text);
+                 width: min(880px, 94vw); height: min(640px, 90vh); max-width: none; max-height: none; }
+  dialog.modal::backdrop { background: rgba(0, 0, 0, .6); }
+  .modal-rahmen { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+  .modal-kopf { display: flex; align-items: center; justify-content: space-between;
+                padding: 8px 8px 8px 16px; background: var(--leiste); border-bottom: 1px solid var(--linie); }
+  .modal-kopf h2 { margin: 0; font-size: 18px; font-weight: 500; outline: none; }
+  .modal-rumpf { display: grid; grid-template-columns: 200px 1fr; min-height: 0; }
+  .seitenleiste { background: var(--leiste); border-right: 1px solid var(--linie); padding: 8px;
+                  display: grid; align-content: start; gap: 4px; }
+  .seitenleiste button { display: flex; align-items: center; gap: 12px; text-align: left;
+                         background: transparent; color: var(--gedaempft); }
+  .seitenleiste button svg { width: 24px; height: 24px; flex: none; }
+  .seitenleiste button.aktiv { background: var(--knopf); color: var(--text);
+                               box-shadow: inset 3px 0 0 var(--text); }
+  .modal-inhalt { overflow-y: auto; padding: 16px; display: grid; gap: var(--abstand); align-content: start; }
+  .schliessen { width: 44px; padding: 0; background: transparent; font-size: 24px; line-height: 1; }
+  @media (max-width: 600px) {
+    dialog.modal { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+    .modal-rumpf { grid-template-columns: 60px 1fr; }
+    .seitenleiste button { justify-content: center; padding: 10px 0; }
+    .seitenleiste button span { display: none; } /* nur Symbole wie am Display */
+    .modal-inhalt { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="titel">E1 Trockner</h1>
+  <div class="kopf-rechts">
+    <div class="kopf-status">
+      <span id="verbindung" class="chip">…</span>
+      <span id="wlan_kopf" class="chip"></span>
+      <span id="wlan_ip" class="chip"></span>
+    </div>
+    <button id="zahnrad" class="zahnrad" data-t-title="einstellungen" title="Einstellungen" aria-label="Einstellungen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"
+        stroke-width="4" stroke-dasharray="3.14 3.14"/><circle cx="12" cy="12" r="5.5" fill="none"
+        stroke="currentColor" stroke-width="3"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <div id="meldung" class="meldung"></div>
+
+  <section id="einrichtung" class="karte versteckt">
+    <h3 data-t="wlan_einrichten">WLAN einrichten</h3>
+    <p class="klein" data-t="wlan_einrichten_text">Wähle dein WLAN. Das Modul verbindet sich, der Hotspot bleibt
+      noch 2 Minuten offen, damit die neue Adresse hier angezeigt werden kann.</p>
+    <div id="einrichtung_inhalt"></div>
+  </section>
+
+  <div class="boxen" id="boxen"></div>
+</main>
+
+<dialog class="modal" id="einstellungen" aria-labelledby="einst_titel">
+ <div class="modal-rahmen">
+  <div class="modal-kopf">
+    <h2 id="einst_titel" tabindex="-1" autofocus data-t="einstellungen">Einstellungen</h2>
+    <button class="schliessen" id="einst_zu" data-t-title="schliessen" title="Schließen" aria-label="Schließen">×</button>
+  </div>
+  <div class="modal-rumpf">
+  <nav class="seitenleiste">
+    <button data-reiter="wlan" data-t-title="wlan" title="WLAN"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle
+      cx="12" cy="19.5" r="1.3" fill="currentColor" stroke="none"/></svg><span data-t="wlan">WLAN</span></button>
+    <button data-reiter="mqtt" title="Home Assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8M5.5 9v12h13V9"/><path
+      d="M10 21v-6h4v6"/></svg><span>Home Assistant</span></button>
+    <button data-reiter="sprache" data-t-title="sprache" title="Sprache"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path
+      d="M2.5 12h19M12 2.5c3.2 3.4 3.2 15.6 0 19M12 2.5c-3.2 3.4-3.2 15.6 0 19"/></svg><span data-t="sprache">Sprache</span></button>
+    <button data-reiter="system" data-t-title="system" title="System"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle
+      cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span data-t="system">System</span></button>
+    <button data-reiter="firmware" data-t-title="firmware" title="Firmware"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path
+      d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg><span data-t="firmware">Firmware</span></button>
+  </nav>
+  <div class="modal-inhalt" id="einst_inhalt">
+  <div id="einst_meldung" class="meldung"></div>
+
+  <section class="karte" data-seite="wlan">
+    <h3 data-t="wlan">WLAN</h3>
+    <div id="wlan_info" class="klein"></div>
+    <div class="formular">
+      <button id="netze_suchen" data-t="netze_suchen">Netze suchen</button>
+      <div id="netze" class="netze"></div>
+      <label><span data-t="ssid">Netzwerk (SSID)</span><input id="ssid" autocomplete="off"></label>
+      <label><span data-t="passwort">Passwort</span><input id="pass" type="password" autocomplete="off"></label>
+      <button class="primaer" id="verbinden" data-t="verbinden">Verbinden</button>
+    </div>
+  </section>
+
+  <section class="karte" data-seite="mqtt">
+    <h3>MQTT / Home Assistant</h3>
+    <div class="formular">
+      <label><span data-t="broker">Broker (leer = aus)</span><input id="mqtt_uri" placeholder="mqtt://192.168.1.10"></label>
+      <label><span data-t="benutzer">Benutzer</span><input id="mqtt_user" autocomplete="off"></label>
+      <label><span data-t="passwort">Passwort</span><input id="mqtt_pass" type="password" data-t-ph="unveraendert"
+        placeholder="unverändert" autocomplete="off"></label>
+      <button class="primaer" id="mqtt_sichern" data-t="speichern_neustart">Speichern und neu starten</button>
+    </div>
+  </section>
+
+  <section class="karte" data-seite="sprache">
+    <h3 data-t="sprache">Sprache</h3>
+    <p class="klein" id="sp_hinweis"></p>
+    <div id="sprachen" class="sprachen"></div>
+  </section>
+
+  <section class="karte" data-seite="system">
+    <h3 data-t="system">System</h3>
+    <p class="klein versteckt" id="sys_hinweis"></p>
+    <div id="system">
+      <div class="einst" data-name="silent">
+        <div><div data-t="silent">Silent-Modus</div><div class="klein" data-t="silent_text"></div></div>
+        <div class="wahl"><button data-wert="1" data-t="ein">Ein</button><button data-wert="0" data-t="aus">Aus</button></div>
+      </div>
+      <div class="einst" data-name="box">
+        <div><div data-t="box_erkennung">Box-Erkennung</div><div class="klein" data-t="box_erkennung_text"></div></div>
+        <div class="wahl"><button data-wert="1" data-t="ein">Ein</button><button data-wert="0" data-t="aus">Aus</button></div>
+      </div>
+      <div class="einst" data-name="display">
+        <div data-t="display_aus">Display aus nach</div>
+        <div class="wahl"><button data-wert="0" data-t="nie">Nie</button><button data-wert="1">1 min</button><button
+          data-wert="5">5 min</button><button data-wert="10">10 min</button><button data-wert="30">30 min</button></div>
+      </div>
+      <div class="einst" data-name="einheit">
+        <div data-t="einheit">Temperatureinheit</div>
+        <div class="wahl"><button data-wert="c">°C</button><button data-wert="f">°F</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="karte" data-seite="firmware">
+    <h3 data-t="esp_fw_titel">Firmware des WLAN-Moduls</h3>
+    <div id="esp_info" class="klein"></div>
+    <div class="fortschritt versteckt" id="ota_fortschritt">
+      <div class="balken"><div></div></div><div class="klein"></div>
+    </div>
+    <div class="formular">
+      <label>e1_wlan.bin<input id="ota" type="file" accept=".bin"></label>
+      <button id="ota_hochladen" data-t="ota_knopf">Hochladen und neu starten</button>
+    </div>
+  </section>
+
+  <section class="karte" data-seite="firmware">
+    <h3 data-t="e1_fw_titel">Firmware des Trockners</h3>
+    <p class="klein" data-t="e1_fw_text">Über die serielle Verbindung und den eingebauten Bootloader des
+      Chips. Der Trockner startet dabei neu; laufende Trocknungen vorher beenden.</p>
+    <div id="fw_info" class="klein"></div>
+    <div class="fortschritt versteckt" id="fw_fortschritt">
+      <div class="balken"><div></div></div><div class="klein"></div>
+    </div>
+    <div class="formular">
+      <label>e1_firmware.bin<input id="fw" type="file" accept=".bin"></label>
+      <button id="fw_hochladen" data-t="hochladen">Hochladen</button>
+      <button class="primaer" id="fw_installieren" data-t="installieren">Installieren</button>
+    </div>
+  </section>
+
+  <section class="karte" data-seite="firmware">
+    <h3 data-t="backup">Backup</h3>
+    <p class="klein" data-t="backup_text">Kompletter Flash des Trockners (512 KiB), z. B. um die
+      Originalfirmware wiederherzustellen.</p>
+    <div id="backup_info" class="klein"></div>
+    <div class="fortschritt versteckt" id="bk_fortschritt">
+      <div class="balken"><div></div></div><div class="klein"></div>
+    </div>
+    <div class="formular">
+      <button id="bk_lesen" data-t="bk_lesen">Backup vom Trockner lesen</button>
+      <a id="bk_runter" href="/api/e1/backup" download="e1_backup.bin"><button data-t="bk_runter">Backup herunterladen</button></a>
+      <label><span data-t="bk_datei">Backup-Datei (512 KiB)</span><input id="bk" type="file" accept=".bin"></label>
+      <button id="bk_hochladen" data-t="bk_hochladen">Backup hochladen</button>
+      <button class="gefahr" id="bk_zurueck" data-t="bk_zurueck">Backup komplett zurückspielen</button>
+    </div>
+  </section>
+
+  <section class="karte" data-seite="firmware">
+    <h3 data-t="bootloader">Bootloader</h3>
+    <p class="klein" data-t="bl_text" data-t-arg="bk_zurueck">Eigener Bootloader (ersetzt den Chitu-Bootloader, Update danach per
+      USB-Stick mit E1_FW.BIN). Danach startet nur noch Firmware mit Kennblock –
+      die Originalfirmware nur über „Backup komplett zurückspielen“.</p>
+    <div id="bl_info" class="klein"></div>
+    <div class="fortschritt versteckt" id="bl_fortschritt">
+      <div class="balken"><div></div></div><div class="klein"></div>
+    </div>
+    <div class="formular">
+      <label>e1_bootloader.bin<input id="bl" type="file" accept=".bin"></label>
+      <button id="bl_hochladen" data-t="hochladen">Hochladen</button>
+      <button class="primaer" id="bl_installieren" data-t="installieren">Installieren</button>
+    </div>
+  </section>
+
+  </div>
+  </div>
+ </div>
+</dialog>
+
+<template id="box_vorlage">
+  <section class="karte">
+    <div class="kopf"><h2></h2><span class="zustand"></span></div>
+    <div class="temp">
+      <svg viewBox="0 0 24 40" aria-hidden="true"><path fill="#E5484D" d="M9 4a3 3 0 0 1 6 0v19.3a8 8 0 1 1-6 0z"/><circle cx="12" cy="30" r="5" fill="#1A1A1A" opacity=".25"/></svg>
+      <span class="wert">--</span>
+      <span class="soll"><span data-t="soll">Soll</span><b>--</b></span>
+    </div>
+    <div class="zeile">
+      <div class="feuchte">
+        <svg viewBox="0 0 20 28" aria-hidden="true"><path fill="#3B82F6" d="M10 0C10 0 0 12 0 18a10 10 0 0 0 20 0C20 12 10 0 10 0z"/></svg>
+        <div><span class="rf">--</span><div class="klein" data-t="feuchte">Feuchte</div></div>
+      </div>
+      <div><div class="klein" data-t="restzeit">Restzeit</div><div class="rest"><span class="z h">--</span>:<span class="z m">--</span></div></div>
+    </div>
+    <div class="klein info"></div>
+    <div class="vorgabe">
+      <span class="klein" data-t="preset">Voreinstellung</span>
+      <select class="preset"></select>
+      <span class="klein" data-t="solltemperatur">Solltemperatur</span>
+      <div class="stepper"><button data-schritt="soll-5">−</button><span class="v_soll"></span><button data-schritt="soll+5">+</button></div>
+      <span class="klein" data-t="dauer">Dauer</span>
+      <div class="stepper"><button data-schritt="dauer-30">−</button><span class="v_dauer"></span><button data-schritt="dauer+30">+</button></div>
+    </div>
+    <div class="knoepfe">
+      <button class="primaer" data-befehl="start" data-t="start">Start</button>
+      <button data-befehl="pause" data-t="pause">Pause</button>
+      <button class="gefahr" data-befehl="stopp" data-t="stopp">Stopp</button>
+    </div>
+  </section>
+</template>
+
+<!-- Texte: je Schlüssel ein Eintrag pro Sprache in der Reihenfolge von
+     "sprachen" (wie e1_sprache_t der Firmware). {0}, {1}: Platzhalter. -->
+<script type="application/json" id="texte">
+{
+"sprachen": ["de","en","fr","es","it","pt","tr","cs","pl","uk","el","zh","ja","ko"],
+"namen": ["Deutsch","English","Français","Español","Italiano","Português","Türkçe","Čeština","Polski","Українська","Ελληνικά","简体中文","日本語","한국어"],
+"texte": {
+"titel": ["E1 Trockner","E1 Dryer","Séchoir E1","Secador E1","Essiccatore E1","Secador E1","E1 Kurutucu","Sušička E1","Suszarka E1","Сушарка E1","Στεγνωτήριο E1","E1 烘干机","E1 乾燥機","E1 건조기"],
+"einstellungen": ["Einstellungen","Settings","Paramètres","Configuración","Impostazioni","Definições","Ayarlar","Nastavení","Ustawienia","Налаштування","Ρυθμίσεις","设置","設定","설정"],
+"schliessen": ["Schließen","Close","Fermer","Cerrar","Chiudi","Fechar","Kapat","Zavřít","Zamknij","Закрити","Κλείσιμο","关闭","閉じる","닫기"],
+"wlan": ["WLAN","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi","Wi-Fi"],
+"sprache": ["Sprache","Language","Langue","Idioma","Lingua","Idioma","Dil","Jazyk","Język","Мова","Γλώσσα","语言","言語","언어"],
+"firmware": ["Firmware","Firmware","Micrologiciel","Firmware","Firmware","Firmware","Yazılım","Firmware","Firmware","Прошивка","Υλικολογισμικό","固件","ファームウェア","펌웨어"],
+"wlan_einrichten": ["WLAN einrichten","Set up Wi-Fi","Configurer le Wi-Fi","Configurar Wi-Fi","Configura Wi-Fi","Configurar Wi-Fi","Wi-Fi kurulumu","Nastavit Wi-Fi","Konfiguracja Wi-Fi","Налаштувати Wi-Fi","Ρύθμιση Wi-Fi","设置 Wi-Fi","Wi-Fi の設定","Wi-Fi 설정"],
+"wlan_einrichten_text": ["Wähle dein WLAN. Das Modul verbindet sich, der Hotspot bleibt noch 2 Minuten offen, damit die neue Adresse hier angezeigt werden kann.","Choose your Wi-Fi. The module connects and keeps the hotspot open for 2 more minutes so the new address can be shown here.","Choisissez votre Wi-Fi. Le module s'y connecte et garde le point d'accès ouvert encore 2 minutes pour afficher ici la nouvelle adresse.","Elige tu Wi-Fi. El módulo se conecta y mantiene el punto de acceso abierto 2 minutos más para mostrar aquí la nueva dirección.","Scegli la tua rete Wi-Fi. Il modulo si connette e lascia aperto l'hotspot per altri 2 minuti, così qui può comparire il nuovo indirizzo.","Escolha a sua rede Wi-Fi. O módulo liga-se e mantém o hotspot aberto mais 2 minutos para mostrar aqui o novo endereço.","Wi-Fi ağınızı seçin. Modül bağlanır ve yeni adresin burada gösterilebilmesi için erişim noktası 2 dakika daha açık kalır.","Vyberte svou síť Wi-Fi. Modul se připojí a hotspot nechá otevřený ještě 2 minuty, aby se zde mohla zobrazit nová adresa.","Wybierz swoją sieć Wi-Fi. Moduł połączy się, a hotspot pozostanie otwarty jeszcze 2 minuty, aby wyświetlić tu nowy adres.","Виберіть свою мережу Wi-Fi. Модуль підключиться, а точка доступу залишиться відкритою ще 2 хвилини, щоб тут можна було показати нову адресу.","Επιλέξτε το Wi-Fi σας. Η μονάδα συνδέεται και το hotspot μένει ανοιχτό για 2 ακόμη λεπτά, ώστε να εμφανιστεί εδώ η νέα διεύθυνση.","选择你的 Wi-Fi。模块连接后，热点会再保持开启 2 分钟，以便在此显示新地址。","Wi-Fi を選択してください。モジュールが接続した後も、新しいアドレスをここに表示できるようホットスポットはあと 2 分間開いたままです。","Wi-Fi를 선택하세요. 모듈이 연결된 후에도 새 주소를 여기에 표시할 수 있도록 핫스팟이 2분 동안 더 열려 있습니다."],
+"netze_suchen": ["Netze suchen","Scan networks","Rechercher les réseaux","Buscar redes","Cerca reti","Procurar redes","Ağları ara","Hledat sítě","Szukaj sieci","Пошук мереж","Αναζήτηση δικτύων","搜索网络","ネットワークを検索","네트워크 검색"],
+"ssid": ["Netzwerk (SSID)","Network (SSID)","Réseau (SSID)","Red (SSID)","Rete (SSID)","Rede (SSID)","Ağ (SSID)","Síť (SSID)","Sieć (SSID)","Мережа (SSID)","Δίκτυο (SSID)","网络 (SSID)","ネットワーク (SSID)","네트워크 (SSID)"],
+"passwort": ["Passwort","Password","Mot de passe","Contraseña","Password","Palavra-passe","Şifre","Heslo","Hasło","Пароль","Κωδικός","密码","パスワード","비밀번호"],
+"verbinden": ["Verbinden","Connect","Se connecter","Conectar","Connetti","Ligar","Bağlan","Připojit","Połącz","Підключити","Σύνδεση","连接","接続","연결"],
+"broker": ["Broker (leer = aus)","Broker (empty = off)","Broker (vide = désactivé)","Broker (vacío = desactivado)","Broker (vuoto = disattivato)","Broker (vazio = desligado)","Broker (boş = kapalı)","Broker (prázdné = vypnuto)","Broker (puste = wyłączone)","Брокер (порожньо = вимкнено)","Broker (κενό = ανενεργό)","Broker（留空 = 关闭）","ブローカー（空欄 = オフ）","브로커 (비우면 꺼짐)"],
+"benutzer": ["Benutzer","User","Utilisateur","Usuario","Utente","Utilizador","Kullanıcı","Uživatel","Użytkownik","Користувач","Χρήστης","用户名","ユーザー","사용자"],
+"unveraendert": ["unverändert","unchanged","inchangé","sin cambios","invariata","inalterada","değişmedi","beze změny","bez zmian","без змін","αμετάβλητο","不变","変更なし","변경 없음"],
+"speichern_neustart": ["Speichern und neu starten","Save and restart","Enregistrer et redémarrer","Guardar y reiniciar","Salva e riavvia","Guardar e reiniciar","Kaydet ve yeniden başlat","Uložit a restartovat","Zapisz i uruchom ponownie","Зберегти й перезапустити","Αποθήκευση και επανεκκίνηση","保存并重启","保存して再起動","저장 후 재시작"],
+"esp_fw_titel": ["Firmware des WLAN-Moduls","Wi-Fi module firmware","Micrologiciel du module Wi-Fi","Firmware del módulo Wi-Fi","Firmware del modulo Wi-Fi","Firmware do módulo Wi-Fi","Wi-Fi modülü yazılımı","Firmware modulu Wi-Fi","Firmware modułu Wi-Fi","Прошивка модуля Wi-Fi","Υλικολογισμικό μονάδας Wi-Fi","Wi-Fi 模块固件","Wi-Fi モジュールのファームウェア","Wi-Fi 모듈 펌웨어"],
+"ota_knopf": ["Hochladen und neu starten","Upload and restart","Envoyer et redémarrer","Subir y reiniciar","Carica e riavvia","Carregar e reiniciar","Yükle ve yeniden başlat","Nahrát a restartovat","Wyślij i uruchom ponownie","Надіслати й перезапустити","Μεταφόρτωση και επανεκκίνηση","上传并重启","アップロードして再起動","업로드 후 재시작"],
+"e1_fw_titel": ["Firmware des Trockners","Dryer firmware","Micrologiciel du séchoir","Firmware del secador","Firmware dell'essiccatore","Firmware do secador","Kurutucu yazılımı","Firmware sušičky","Firmware suszarki","Прошивка сушарки","Υλικολογισμικό στεγνωτηρίου","烘干机固件","乾燥機のファームウェア","건조기 펌웨어"],
+"e1_fw_text": ["Über die serielle Verbindung und den eingebauten Bootloader des Chips. Der Trockner startet dabei neu; laufende Trocknungen vorher beenden.","Via the serial link and the chip's built-in bootloader. The dryer restarts in the process; stop any running drying first.","Via la liaison série et le bootloader intégré de la puce. Le séchoir redémarre ; arrêtez d'abord tout séchage en cours.","A través de la conexión serie y el bootloader integrado del chip. El secador se reinicia; detén antes los secados en curso.","Tramite la connessione seriale e il bootloader integrato del chip. L'essiccatore si riavvia; termina prima le essiccazioni in corso.","Através da ligação série e do bootloader integrado do chip. O secador reinicia; termine antes as secagens em curso.","Seri bağlantı ve çipin dahili önyükleyicisi üzerinden. Kurutucu yeniden başlar; devam eden kurutmaları önce durdurun.","Přes sériové spojení a vestavěný bootloader čipu. Sušička se při tom restartuje; probíhající sušení nejprve ukončete.","Przez połączenie szeregowe i wbudowany bootloader układu. Suszarka uruchomi się ponownie; najpierw zakończ trwające suszenie.","Через послідовне з'єднання та вбудований завантажувач мікросхеми. Сушарка при цьому перезапуститься; спершу завершіть поточне сушіння.","Μέσω της σειριακής σύνδεσης και του ενσωματωμένου bootloader του chip. Το στεγνωτήριο επανεκκινείται· τερματίστε πρώτα τυχόν στέγνωμα σε εξέλιξη.","通过串口和芯片内置的引导程序。烘干机会重启；请先结束正在进行的烘干。","シリアル接続とチップ内蔵のブートローダーを使用します。乾燥機は再起動するため、実行中の乾燥は先に終了してください。","시리얼 연결과 칩 내장 부트로더를 사용합니다. 건조기가 재시작되므로 진행 중인 건조를 먼저 종료하세요."],
+"hochladen": ["Hochladen","Upload","Envoyer","Subir","Carica","Carregar","Yükle","Nahrát","Wyślij","Надіслати","Μεταφόρτωση","上传","アップロード","업로드"],
+"installieren": ["Installieren","Install","Installer","Instalar","Installa","Instalar","Kur","Instalovat","Zainstaluj","Встановити","Εγκατάσταση","安装","インストール","설치"],
+"backup": ["Backup","Backup","Sauvegarde","Copia de seguridad","Backup","Cópia de segurança","Yedek","Záloha","Kopia zapasowa","Резервна копія","Αντίγραφο ασφαλείας","备份","バックアップ","백업"],
+"backup_text": ["Kompletter Flash des Trockners (512 KiB), z. B. um die Originalfirmware wiederherzustellen.","The dryer's complete flash (512 KiB), e.g. to restore the original firmware.","Flash complet du séchoir (512 KiB), par ex. pour restaurer le micrologiciel d'origine.","Flash completo del secador (512 KiB), p. ej. para restaurar el firmware original.","Flash completa dell'essiccatore (512 KiB), ad es. per ripristinare il firmware originale.","Flash completo do secador (512 KiB), p. ex. para repor o firmware original.","Kurutucunun tüm flash belleği (512 KiB), ör. orijinal yazılımı geri yüklemek için.","Celý flash sušičky (512 KiB), např. pro obnovení původního firmwaru.","Cała pamięć flash suszarki (512 KiB), np. do przywrócenia oryginalnego firmware.","Уся флеш-пам'ять сушарки (512 KiB), напр. щоб відновити оригінальну прошивку.","Ολόκληρη η μνήμη flash του στεγνωτηρίου (512 KiB), π.χ. για επαναφορά του αρχικού υλικολογισμικού.","烘干机的完整闪存（512 KiB），例如用于恢复原厂固件。","乾燥機のフラッシュ全体（512 KiB）。例：純正ファームウェアの復元用。","건조기의 전체 플래시(512 KiB). 예: 순정 펌웨어 복원용."],
+"bk_lesen": ["Backup vom Trockner lesen","Read backup from dryer","Lire la sauvegarde du séchoir","Leer copia del secador","Leggi backup dall'essiccatore","Ler cópia do secador","Kurutucudan yedek al","Načíst zálohu ze sušičky","Odczytaj kopię z suszarki","Зчитати копію із сушарки","Ανάγνωση αντιγράφου από το στεγνωτήριο","从烘干机读取备份","乾燥機からバックアップを読み取る","건조기에서 백업 읽기"],
+"bk_runter": ["Backup herunterladen","Download backup","Télécharger la sauvegarde","Descargar copia","Scarica backup","Transferir cópia","Yedeği indir","Stáhnout zálohu","Pobierz kopię","Завантажити копію","Λήψη αντιγράφου","下载备份","バックアップをダウンロード","백업 다운로드"],
+"bk_datei": ["Backup-Datei (512 KiB)","Backup file (512 KiB)","Fichier de sauvegarde (512 KiB)","Archivo de copia (512 KiB)","File di backup (512 KiB)","Ficheiro de cópia (512 KiB)","Yedek dosyası (512 KiB)","Soubor zálohy (512 KiB)","Plik kopii (512 KiB)","Файл копії (512 KiB)","Αρχείο αντιγράφου (512 KiB)","备份文件（512 KiB）","バックアップファイル（512 KiB）","백업 파일 (512 KiB)"],
+"bk_hochladen": ["Backup hochladen","Upload backup","Envoyer la sauvegarde","Subir copia","Carica backup","Carregar cópia","Yedeği yükle","Nahrát zálohu","Wyślij kopię","Надіслати копію","Μεταφόρτωση αντιγράφου","上传备份","バックアップをアップロード","백업 업로드"],
+"bk_zurueck": ["Backup komplett zurückspielen","Restore complete backup","Restaurer toute la sauvegarde","Restaurar copia completa","Ripristina backup completo","Repor cópia completa","Yedeğin tamamını geri yükle","Obnovit celou zálohu","Przywróć całą kopię","Відновити всю копію","Πλήρης επαναφορά αντιγράφου","完整恢复备份","バックアップを完全に復元","백업 전체 복원"],
+"bootloader": ["Bootloader","Bootloader","Bootloader","Bootloader","Bootloader","Bootloader","Önyükleyici","Bootloader","Bootloader","Завантажувач","Bootloader","引导程序","ブートローダー","부트로더"],
+"bl_text": ["Eigener Bootloader (ersetzt den Chitu-Bootloader, Update danach per USB-Stick mit E1_FW.BIN). Danach startet nur noch Firmware mit Kennblock – die Originalfirmware nur über „{0}“.","Own bootloader (replaces the Chitu bootloader; afterwards update via USB stick with E1_FW.BIN). After that only firmware with an ID block starts – the original firmware only via “{0}”.","Bootloader propre (remplace le bootloader Chitu ; mise à jour ensuite par clé USB avec E1_FW.BIN). Ensuite, seul un micrologiciel avec bloc d'identification démarre – le micrologiciel d'origine uniquement via « {0} ».","Bootloader propio (sustituye al bootloader de Chitu; después, actualización por memoria USB con E1_FW.BIN). Luego solo arranca firmware con bloque de identificación; el firmware original, solo mediante «{0}».","Bootloader proprio (sostituisce il bootloader Chitu; poi aggiornamento tramite chiavetta USB con E1_FW.BIN). In seguito si avvia solo firmware con blocco identificativo – il firmware originale solo tramite «{0}».","Bootloader próprio (substitui o bootloader da Chitu; depois, atualização por pen USB com E1_FW.BIN). A seguir só arranca firmware com bloco de identificação – o firmware original só através de «{0}».","Özel önyükleyici (Chitu önyükleyicisinin yerini alır; sonrasında güncelleme E1_FW.BIN ile USB bellekten). Ardından yalnızca kimlik bloklu yazılım başlar – orijinal yazılım yalnızca “{0}” ile.","Vlastní bootloader (nahrazuje bootloader Chitu, aktualizace pak z USB disku se souborem E1_FW.BIN). Poté se spustí jen firmware s identifikačním blokem – původní firmware jen přes „{0}“.","Własny bootloader (zastępuje bootloader Chitu, aktualizacja potem z pendrive'a z plikiem E1_FW.BIN). Następnie uruchamia się tylko firmware z blokiem identyfikacyjnym – oryginalny firmware tylko przez „{0}”.","Власний завантажувач (замінює завантажувач Chitu; оновлення потім з USB-накопичувача з E1_FW.BIN). Після цього запускається лише прошивка з ідентифікаційним блоком – оригінальна прошивка лише через «{0}».","Δικός μας bootloader (αντικαθιστά τον bootloader της Chitu· ενημέρωση στη συνέχεια με USB stick με το E1_FW.BIN). Μετά ξεκινά μόνο υλικολογισμικό με μπλοκ αναγνώρισης – το αρχικό υλικολογισμικό μόνο μέσω «{0}».","自有引导程序（替换 Chitu 引导程序，之后通过 U 盘中的 E1_FW.BIN 更新）。此后只能启动带标识块的固件——原厂固件只能通过“{0}”恢复。","独自のブートローダー（Chitu のブートローダーを置き換え、以後は E1_FW.BIN を入れた USB メモリで更新）。以後は識別ブロック付きのファームウェアのみ起動します。純正ファームウェアは「{0}」でのみ復元できます。","자체 부트로더(Chitu 부트로더를 대체하며, 이후 E1_FW.BIN이 담긴 USB 메모리로 업데이트). 이후에는 식별 블록이 있는 펌웨어만 부팅되며, 순정 펌웨어는 '{0}'으로만 복원할 수 있습니다."],
+"box": ["Box","Box","Boîte","Caja","Box","Caixa","Kutu","Box","Komora","Бокс","Θήκη","料盒","ボックス","박스"],
+"soll": ["Soll","Target","Cible","Objetivo","Obiettivo","Alvo","Hedef","Cíl","Cel","Ціль","Στόχος","目标","目標","목표"],
+"feuchte": ["Feuchte","Humidity","Humidité","Humedad","Umidità","Humidade","Nem","Vlhkost","Wilgotność","Вологість","Υγρασία","湿度","湿度","습도"],
+"restzeit": ["Restzeit","Remaining","Temps restant","Tiempo restante","Tempo rimasto","Tempo restante","Kalan süre","Zbývá","Pozostało","Залишилось","Απομένει","剩余时间","残り時間","남은 시간"],
+"preset": ["Voreinstellung","Preset","Préréglage","Preajuste","Preimpostazione","Predefinição","Hazır ayar","Předvolba","Profil","Профіль","Προεπιλογή","预设","プリセット","프리셋"],
+"eigene": ["Eigene Werte","Custom","Personnalisé","Personalizado","Personalizzato","Personalizado","Özel","Vlastní","Własne","Власні","Προσαρμογή","自定义","カスタム","사용자 지정"],
+"solltemperatur": ["Solltemperatur","Target temperature","Température cible","Temperatura objetivo","Temperatura obiettivo","Temperatura alvo","Hedef sıcaklık","Cílová teplota","Temperatura docelowa","Цільова температура","Θερμοκρασία στόχος","目标温度","目標温度","목표 온도"],
+"dauer": ["Dauer","Duration","Durée","Duración","Durata","Duração","Süre","Doba","Czas","Тривалість","Διάρκεια","时长","時間","시간"],
+"start": ["Start","Start","Démarrer","Iniciar","Avvia","Iniciar","Başlat","Spustit","Start","Почати","Έναρξη","开始","開始","시작"],
+"pause": ["Pause","Pause","Pause","Pausa","Pausa","Pausa","Duraklat","Pozastavit","Pauza","Пауза","Παύση","暂停","一時停止","일시정지"],
+"weiter": ["Weiter","Resume","Reprendre","Reanudar","Riprendi","Retomar","Devam","Pokračovat","Wznów","Продовжити","Συνέχεια","继续","再開","재개"],
+"stopp": ["Stopp","Stop","Arrêter","Detener","Ferma","Parar","Durdur","Zastavit","Stop","Зупинити","Διακοπή","停止","停止","정지"],
+"quittieren": ["Quittieren","Acknowledge","Acquitter","Confirmar","Conferma","Confirmar","Onayla","Potvrdit","Potwierdź","Підтвердити","Επιβεβαίωση","确认","確認","확인"],
+"bereit": ["Bereit","Ready","Prêt","Lista","Pronto","Pronta","Hazır","Připraven","Gotowy","Готовий","Έτοιμο","就绪","待機中","준비"],
+"trocknet": ["Trocknet","Drying","Séchage","Secando","Asciugatura","A secar","Kurutuluyor","Sušení","Suszenie","Сушіння","Στέγνωμα","烘干中","乾燥中","건조 중"],
+"pausiert": ["Pausiert","Paused","En pause","En pausa","In pausa","Em pausa","Duraklatıldı","Pozastaveno","Wstrzymano","Пауза","Σε παύση","已暂停","一時停止","일시정지"],
+"fertig": ["Fertig","Done","Terminé","Terminado","Terminato","Concluído","Tamamlandı","Hotovo","Gotowe","Готово","Τέλος","完成","完了","완료"],
+"fehler": ["Fehler","Error","Erreur","Error","Errore","Erro","Hata","Chyba","Błąd","Помилка","Σφάλμα","错误","エラー","오류"],
+"box_fehlt": ["Box fehlt","No box","Aucune boîte","Sin caja","Nessun box","Sem caixa","Kutu yok","Bez boxu","Brak pojemnika","Бокс відсутній","Χωρίς θήκη","无料盒","ボックスなし","박스 없음"],
+"f_sensor": ["Sensorfehler","Sensor error","Erreur capteur","Error del sensor","Errore sensore","Erro do sensor","Sensör hatası","Chyba snímače","Błąd czujnika","Помилка датчика","Σφάλμα αισθητήρα","传感器错误","センサーエラー","센서 오류"],
+"f_ueber": ["Übertemperatur","Overtemperature","Température excessive","Temperatura excesiva","Temperatura eccessiva","Temperatura excessiva","Aşırı sıcaklık","Přehřátí","Przegrzanie","Перегрів","Υπερθέρμανση","温度过高","過熱","과열"],
+"f_heizung": ["Heizung ohne Wirkung","Heater not effective","Chauffage inefficace","Calefacción ineficaz","Riscaldamento inefficace","Aquecimento ineficaz","Isıtıcı etkisiz","Ohřev neúčinný","Ogrzewanie nieskuteczne","Нагрів неефективний","Η θέρμανση δεν αποδίδει","加热无效","ヒーターが機能していません","히터가 작동하지 않음"],
+"heizung_info": ["Heizung {0} %, Lüfter {1} %","Heater {0} %, fan {1} %","Chauffage {0} %, ventilateur {1} %","Calefacción {0} %, ventilador {1} %","Riscaldamento {0} %, ventola {1} %","Aquecimento {0} %, ventoinha {1} %","Isıtıcı %{0}, fan %{1}","Ohřev {0} %, ventilátor {1} %","Grzanie {0} %, wentylator {1} %","Нагрів {0} %, вентилятор {1} %","Θέρμανση {0} %, ανεμιστήρας {1} %","加热 {0}%，风扇 {1}%","ヒーター {0}%、ファン {1}%","히터 {0}%, 팬 {1}%"],
+"trockner_verbunden": ["Trockner verbunden","Dryer connected","Séchoir connecté","Secador conectado","Essiccatore connesso","Secador ligado","Kurutucu bağlı","Sušička připojena","Suszarka połączona","Сушарку підключено","Στεγνωτήριο συνδεδεμένο","烘干机已连接","乾燥機に接続済み","건조기 연결됨"],
+"keine_verbindung": ["Keine Verbindung zum Trockner","No connection to the dryer","Pas de connexion au séchoir","Sin conexión con el secador","Nessuna connessione all'essiccatore","Sem ligação ao secador","Kurutucuya bağlantı yok","Žádné spojení se sušičkou","Brak połączenia z suszarką","Немає зв'язку із сушаркою","Χωρίς σύνδεση με το στεγνωτήριο","未连接烘干机","乾燥機に接続されていません","건조기와 연결되지 않음"],
+"wlan_mit": ["Verbunden mit „{0}“, Adresse {1}","Connected to “{0}”, address {1}","Connecté à « {0} », adresse {1}","Conectado a «{0}», dirección {1}","Connesso a «{0}», indirizzo {1}","Ligado a «{0}», endereço {1}","“{0}” ağına bağlı, adres {1}","Připojeno k „{0}“, adresa {1}","Połączono z „{0}”, adres {1}","Підключено до «{0}», адреса {1}","Συνδεδεμένο στο «{0}», διεύθυνση {1}","已连接到“{0}”，地址 {1}","「{0}」に接続済み、アドレス {1}","'{0}'에 연결됨, 주소 {1}"],
+"wlan_nicht": ["Nicht mit einem WLAN verbunden","Not connected to a Wi-Fi network","Non connecté à un réseau Wi-Fi","No conectado a ninguna red Wi-Fi","Non connesso a una rete Wi-Fi","Não ligado a uma rede Wi-Fi","Bir Wi-Fi ağına bağlı değil","Nepřipojeno k žádné síti Wi-Fi","Brak połączenia z siecią Wi-Fi","Не підключено до мережі Wi-Fi","Δεν υπάρχει σύνδεση σε Wi-Fi","未连接 Wi-Fi","Wi-Fi に接続されていません","Wi-Fi에 연결되지 않음"],
+"hotspot_name": ["Hotspot {0} aktiv","Hotspot {0} active","Point d'accès {0} actif","Punto de acceso {0} activo","Hotspot {0} attivo","Hotspot {0} ativo","{0} erişim noktası etkin","Hotspot {0} aktivní","Hotspot {0} aktywny","Точка доступу {0} активна","Hotspot {0} ενεργό","热点 {0} 已开启","ホットスポット {0} 有効","핫스팟 {0} 활성"],
+"verbinde_mit": ["Verbinde mit „{0}“ …","Connecting to “{0}” …","Connexion à « {0} » …","Conectando a «{0}» …","Connessione a «{0}» …","A ligar a «{0}» …","“{0}” ağına bağlanılıyor …","Připojování k „{0}“ …","Łączenie z „{0}” …","Підключення до «{0}» …","Σύνδεση στο «{0}» …","正在连接“{0}”…","「{0}」に接続中…","'{0}'에 연결 중…"],
+"verbindung_fehl": ["Verbindung zu „{0}“ fehlgeschlagen – Passwort prüfen","Connection to “{0}” failed – check the password","Échec de la connexion à « {0} » – vérifiez le mot de passe","Error al conectar con «{0}»: comprueba la contraseña","Connessione a «{0}» non riuscita – controlla la password","Falha na ligação a «{0}» – verifique a palavra-passe","“{0}” bağlantısı başarısız – şifreyi kontrol edin","Připojení k „{0}“ selhalo – zkontrolujte heslo","Nie udało się połączyć z „{0}” – sprawdź hasło","Не вдалося підключитися до «{0}» – перевірте пароль","Η σύνδεση στο «{0}» απέτυχε – ελέγξτε τον κωδικό","连接“{0}”失败——请检查密码","「{0}」への接続に失敗しました – パスワードを確認してください","'{0}' 연결 실패 – 비밀번호를 확인하세요"],
+"wlan_verbunden": ["WLAN verbunden","Wi-Fi connected","Wi-Fi connecté","Wi-Fi conectado","Wi-Fi connesso","Wi-Fi ligado","Wi-Fi bağlı","Wi-Fi připojeno","Wi-Fi połączone","Wi-Fi підключено","Wi-Fi συνδεδεμένο","Wi-Fi 已连接","Wi-Fi 接続済み","Wi-Fi 연결됨"],
+"hotspot_aktiv": ["Hotspot aktiv","Hotspot active","Point d'accès actif","Punto de acceso activo","Hotspot attivo","Hotspot ativo","Erişim noktası etkin","Hotspot aktivní","Hotspot aktywny","Точка доступу активна","Hotspot ενεργό","热点已开启","ホットスポット有効","핫스팟 활성"],
+"wlan_getrennt": ["WLAN getrennt","Wi-Fi disconnected","Wi-Fi déconnecté","Wi-Fi desconectado","Wi-Fi disconnesso","Wi-Fi desligado","Wi-Fi bağlı değil","Wi-Fi odpojeno","Wi-Fi rozłączone","Wi-Fi відключено","Wi-Fi αποσυνδεδεμένο","Wi-Fi 已断开","Wi-Fi 未接続","Wi-Fi 연결 끊김"],
+"einrichtung_fertig": ["Fertig! Das Modul ist jetzt unter {0} erreichbar. Verbinde dein Gerät wieder mit deinem WLAN.","Done! The module is now reachable at {0}. Reconnect your device to your Wi-Fi.","Terminé ! Le module est maintenant accessible à l'adresse {0}. Reconnectez votre appareil à votre Wi-Fi.","¡Listo! El módulo ya está disponible en {0}. Vuelve a conectar tu dispositivo a tu Wi-Fi.","Fatto! Il modulo è ora raggiungibile su {0}. Ricollega il tuo dispositivo alla tua rete Wi-Fi.","Concluído! O módulo está agora acessível em {0}. Volte a ligar o seu dispositivo à sua rede Wi-Fi.","Tamam! Modüle artık {0} adresinden erişilebilir. Cihazınızı yeniden Wi-Fi ağınıza bağlayın.","Hotovo! Modul je nyní dostupný na {0}. Připojte své zařízení znovu ke své síti Wi-Fi.","Gotowe! Moduł jest teraz dostępny pod adresem {0}. Połącz urządzenie ponownie ze swoją siecią Wi-Fi.","Готово! Модуль тепер доступний за адресою {0}. Підключіть свій пристрій знову до своєї мережі Wi-Fi.","Έτοιμο! Η μονάδα είναι πλέον διαθέσιμη στη διεύθυνση {0}. Συνδέστε ξανά τη συσκευή σας στο Wi-Fi σας.","完成！现在可通过 {0} 访问模块。请将你的设备重新连接到你的 Wi-Fi。","完了！モジュールは {0} でアクセスできます。お使いの端末を元の Wi-Fi に再接続してください。","완료! 이제 {0}에서 모듈에 접속할 수 있습니다. 기기를 다시 Wi-Fi에 연결하세요."],
+"einrichtung_hinweis": ["Unter Einstellungen → WLAN dein Netz suchen und verbinden.","Under Settings → Wi-Fi, scan for your network and connect.","Dans Paramètres → Wi-Fi, recherchez votre réseau et connectez-vous.","En Configuración → Wi-Fi, busca tu red y conéctate.","In Impostazioni → Wi-Fi cerca la tua rete e connettiti.","Em Definições → Wi-Fi, procure a sua rede e ligue-se.","Ayarlar → Wi-Fi altında ağınızı arayın ve bağlanın.","V Nastavení → Wi-Fi vyhledejte svou síť a připojte se.","W Ustawieniach → Wi-Fi wyszukaj swoją sieć i połącz się.","У Налаштуваннях → Wi-Fi знайдіть свою мережу та підключіться.","Στις Ρυθμίσεις → Wi-Fi αναζητήστε το δίκτυό σας και συνδεθείτε.","在“设置 → Wi-Fi”中搜索你的网络并连接。","「設定 → Wi-Fi」でネットワークを検索して接続してください。","설정 → Wi-Fi에서 네트워크를 검색해 연결하세요."],
+"fw_bereit": ["Firmware bereit ({0})","Firmware ready ({0})","Micrologiciel prêt ({0})","Firmware listo ({0})","Firmware pronto ({0})","Firmware pronto ({0})","Yazılım hazır ({0})","Firmware připraven ({0})","Firmware gotowy ({0})","Прошивка готова ({0})","Υλικολογισμικό έτοιμο ({0})","固件就绪（{0}）","ファームウェア準備完了（{0}）","펌웨어 준비됨 ({0})"],
+"keine_fw": ["Keine Firmware hochgeladen","No firmware uploaded","Aucun micrologiciel envoyé","Ningún firmware subido","Nessun firmware caricato","Nenhum firmware carregado","Yazılım yüklenmedi","Žádný firmware nenahrán","Nie wysłano firmware","Прошивку не надіслано","Δεν έχει μεταφορτωθεί υλικολογισμικό","未上传固件","ファームウェアがアップロードされていません","업로드된 펌웨어 없음"],
+"e1_meldet": ["Trockner meldet {0}","Dryer reports {0}","Le séchoir indique {0}","El secador indica {0}","L'essiccatore riporta {0}","O secador indica {0}","Kurutucu: {0}","Sušička hlásí {0}","Suszarka zgłasza {0}","Сушарка повідомляє {0}","Το στεγνωτήριο αναφέρει {0}","烘干机版本 {0}","乾燥機のバージョン {0}","건조기 버전 {0}"],
+"backup_vorhanden": ["Backup vorhanden ({0})","Backup available ({0})","Sauvegarde disponible ({0})","Copia disponible ({0})","Backup disponibile ({0})","Cópia disponível ({0})","Yedek mevcut ({0})","Záloha k dispozici ({0})","Kopia dostępna ({0})","Копія наявна ({0})","Υπάρχει αντίγραφο ({0})","已有备份（{0}）","バックアップあり（{0}）","백업 있음 ({0})"],
+"kein_backup": ["Kein Backup im Modul","No backup in the module","Aucune sauvegarde dans le module","No hay copia en el módulo","Nessun backup nel modulo","Nenhuma cópia no módulo","Modülde yedek yok","V modulu není žádná záloha","Brak kopii w module","У модулі немає копії","Δεν υπάρχει αντίγραφο στη μονάδα","模块中没有备份","モジュールにバックアップがありません","모듈에 백업 없음"],
+"bl_bereit": ["Bootloader bereit ({0})","Bootloader ready ({0})","Bootloader prêt ({0})","Bootloader listo ({0})","Bootloader pronto ({0})","Bootloader pronto ({0})","Önyükleyici hazır ({0})","Bootloader připraven ({0})","Bootloader gotowy ({0})","Завантажувач готовий ({0})","Bootloader έτοιμος ({0})","引导程序就绪（{0}）","ブートローダー準備完了（{0}）","부트로더 준비됨 ({0})"],
+"kein_bl": ["Kein Bootloader hochgeladen","No bootloader uploaded","Aucun bootloader envoyé","Ningún bootloader subido","Nessun bootloader caricato","Nenhum bootloader carregado","Önyükleyici yüklenmedi","Žádný bootloader nenahrán","Nie wysłano bootloadera","Завантажувач не надіслано","Δεν έχει μεταφορτωθεί bootloader","未上传引导程序","ブートローダーがアップロードされていません","업로드된 부트로더 없음"],
+"version": ["Version","Version","Version","Versión","Versione","Versão","Sürüm","Verze","Wersja","Версія","Έκδοση","版本","バージョン","버전"],
+"mqtt_verbunden": ["verbunden","connected","connecté","conectado","connesso","ligado","bağlı","připojeno","połączono","підключено","συνδεδεμένο","已连接","接続済み","연결됨"],
+"mqtt_aus": ["aus","off","désactivé","desactivado","disattivato","desligado","kapalı","vypnuto","wyłączone","вимкнено","ανενεργό","关闭","オフ","꺼짐"],
+"modul_weg": ["WLAN-Modul nicht erreichbar","Wi-Fi module not reachable","Module Wi-Fi injoignable","Módulo Wi-Fi no accesible","Modulo Wi-Fi non raggiungibile","Módulo Wi-Fi inacessível","Wi-Fi modülüne erişilemiyor","Modul Wi-Fi není dostupný","Moduł Wi-Fi nieosiągalny","Модуль Wi-Fi недоступний","Η μονάδα Wi-Fi δεν είναι προσβάσιμη","无法访问 Wi-Fi 模块","Wi-Fi モジュールに接続できません","Wi-Fi 모듈에 연결할 수 없음"],
+"suche": ["Suche …","Scanning …","Recherche …","Buscando …","Ricerca …","A procurar …","Aranıyor …","Hledání …","Wyszukiwanie …","Пошук …","Αναζήτηση …","正在搜索…","検索中…","검색 중…"],
+"keine_netze": ["Keine Netze gefunden","No networks found","Aucun réseau trouvé","No se encontraron redes","Nessuna rete trovata","Nenhuma rede encontrada","Ağ bulunamadı","Nenalezeny žádné sítě","Nie znaleziono sieci","Мережі не знайдено","Δεν βρέθηκαν δίκτυα","未找到网络","ネットワークが見つかりません","네트워크를 찾을 수 없음"],
+"stark": ["stark","strong","fort","fuerte","forte","forte","güçlü","silný","silny","сильний","ισχυρό","强","強","강함"],
+"mittel": ["mittel","medium","moyen","media","media","média","orta","střední","średni","середній","μέτριο","中","中","보통"],
+"schwach": ["schwach","weak","faible","débil","debole","fraco","zayıf","slabý","słaby","слабкий","ασθενές","弱","弱","약함"],
+"offen": ["offen","open","ouvert","abierta","aperta","aberta","açık","otevřená","otwarta","відкрита","ανοιχτό","开放","オープン","개방"],
+"suche_fehler": ["Suche fehlgeschlagen","Scan failed","Échec de la recherche","Error en la búsqueda","Ricerca non riuscita","Falha na procura","Arama başarısız","Hledání selhalo","Wyszukiwanie nie powiodło się","Помилка пошуку","Η αναζήτηση απέτυχε","搜索失败","検索に失敗しました","검색 실패"],
+"verbinde": ["Verbinde …","Connecting …","Connexion …","Conectando …","Connessione …","A ligar …","Bağlanılıyor …","Připojování …","Łączenie …","Підключення …","Σύνδεση …","正在连接…","接続中…","연결 중…"],
+"ungueltig": ["Ungültige Eingabe","Invalid input","Saisie invalide","Entrada no válida","Input non valido","Entrada inválida","Geçersiz giriş","Neplatný údaj","Nieprawidłowe dane","Неправильні дані","Μη έγκυρη εισαγωγή","输入无效","入力が無効です","잘못된 입력"],
+"gespeichert": ["Gespeichert, Modul startet neu","Saved, module restarting","Enregistré, le module redémarre","Guardado, el módulo se reinicia","Salvato, il modulo si riavvia","Guardado, o módulo vai reiniciar","Kaydedildi, modül yeniden başlıyor","Uloženo, modul se restartuje","Zapisano, moduł uruchamia się ponownie","Збережено, модуль перезапускається","Αποθηκεύτηκε, η μονάδα επανεκκινείται","已保存，模块正在重启","保存しました。モジュールを再起動します","저장됨, 모듈 재시작 중"],
+"speichern_fehler": ["Speichern fehlgeschlagen","Saving failed","Échec de l'enregistrement","Error al guardar","Salvataggio non riuscito","Falha ao guardar","Kaydetme başarısız","Uložení selhalo","Zapis nie powiódł się","Не вдалося зберегти","Η αποθήκευση απέτυχε","保存失败","保存に失敗しました","저장 실패"],
+"abgelehnt": ["Datei abgelehnt","File rejected","Fichier refusé","Archivo rechazado","File rifiutato","Ficheiro rejeitado","Dosya reddedildi","Soubor odmítnut","Plik odrzucony","Файл відхилено","Το αρχείο απορρίφθηκε","文件被拒绝","ファイルが拒否されました","파일 거부됨"],
+"unterbrochen": ["Verbindung unterbrochen","Connection lost","Connexion interrompue","Conexión interrumpida","Connessione interrotta","Ligação interrompida","Bağlantı kesildi","Spojení přerušeno","Połączenie przerwane","З'єднання перервано","Η σύνδεση διακόπηκε","连接中断","接続が切れました","연결 끊김"],
+"lade_hoch": ["Lade hoch … {0} %","Uploading … {0} %","Envoi … {0} %","Subiendo … {0} %","Caricamento … {0} %","A carregar … {0} %","Yükleniyor … %{0}","Nahrávání … {0} %","Wysyłanie … {0} %","Надсилання … {0} %","Μεταφόρτωση … {0} %","正在上传… {0}%","アップロード中… {0}%","업로드 중… {0}%"],
+"pruefe": ["Prüfe …","Checking …","Vérification …","Comprobando …","Verifica …","A verificar …","Kontrol ediliyor …","Kontrola …","Sprawdzanie …","Перевірка …","Έλεγχος …","正在检查…","確認中…","확인 중…"],
+"fw_geprueft": ["Firmware geprüft und bereit","Firmware checked and ready","Micrologiciel vérifié et prêt","Firmware comprobado y listo","Firmware verificato e pronto","Firmware verificado e pronto","Yazılım doğrulandı ve hazır","Firmware ověřen a připraven","Firmware sprawdzony i gotowy","Прошивку перевірено, готова","Το υλικολογισμικό ελέγχθηκε και είναι έτοιμο","固件已校验，准备就绪","ファームウェアを確認しました。準備完了","펌웨어 확인 완료, 준비됨"],
+"bl_geprueft": ["Bootloader geprüft und bereit","Bootloader checked and ready","Bootloader vérifié et prêt","Bootloader comprobado y listo","Bootloader verificato e pronto","Bootloader verificado e pronto","Önyükleyici doğrulandı ve hazır","Bootloader ověřen a připraven","Bootloader sprawdzony i gotowy","Завантажувач перевірено, готовий","Ο bootloader ελέγχθηκε και είναι έτοιμος","引导程序已校验，准备就绪","ブートローダーを確認しました。準備完了","부트로더 확인 완료, 준비됨"],
+"bk_geprueft": ["Backup geprüft und bereit","Backup checked and ready","Sauvegarde vérifiée et prête","Copia comprobada y lista","Backup verificato e pronto","Cópia verificada e pronta","Yedek doğrulandı ve hazır","Záloha ověřena a připravena","Kopia sprawdzona i gotowa","Копію перевірено, готова","Το αντίγραφο ελέγχθηκε και είναι έτοιμο","备份已校验，准备就绪","バックアップを確認しました。準備完了","백업 확인 완료, 준비됨"],
+"ota_ok": ["Neue Firmware installiert, Modul startet neu","New firmware installed, module restarting","Nouveau micrologiciel installé, le module redémarre","Nuevo firmware instalado, el módulo se reinicia","Nuovo firmware installato, il modulo si riavvia","Novo firmware instalado, o módulo vai reiniciar","Yeni yazılım kuruldu, modül yeniden başlıyor","Nový firmware nainstalován, modul se restartuje","Zainstalowano nowy firmware, moduł uruchamia się ponownie","Нову прошивку встановлено, модуль перезапускається","Εγκαταστάθηκε νέο υλικολογισμικό, η μονάδα επανεκκινείται","新固件已安装，模块正在重启","新しいファームウェアをインストールしました。モジュールを再起動します","새 펌웨어 설치됨, 모듈 재시작 중"],
+"ota_fehler": ["Update fehlgeschlagen","Update failed","Échec de la mise à jour","Error en la actualización","Aggiornamento non riuscito","Falha na atualização","Güncelleme başarısız","Aktualizace selhala","Aktualizacja nie powiodła się","Помилка оновлення","Η ενημέρωση απέτυχε","更新失败","更新に失敗しました","업데이트 실패"],
+"frage_fw": ["Trockner neu starten und die Firmware installieren?","Restart the dryer and install the firmware?","Redémarrer le séchoir et installer le micrologiciel ?","¿Reiniciar el secador e instalar el firmware?","Riavviare l'essiccatore e installare il firmware?","Reiniciar o secador e instalar o firmware?","Kurutucu yeniden başlatılıp yazılım kurulsun mu?","Restartovat sušičku a nainstalovat firmware?","Uruchomić ponownie suszarkę i zainstalować firmware?","Перезапустити сушарку та встановити прошивку?","Επανεκκίνηση του στεγνωτηρίου και εγκατάσταση του υλικολογισμικού;","重启烘干机并安装固件？","乾燥機を再起動してファームウェアをインストールしますか？","건조기를 재시작하고 펌웨어를 설치할까요?"],
+"frage_bl": ["Bootloader des Trockners ersetzen? Vorher ein Backup lesen und herunterladen.","Replace the dryer's bootloader? Read and download a backup first.","Remplacer le bootloader du séchoir ? Lisez et téléchargez d'abord une sauvegarde.","¿Sustituir el bootloader del secador? Antes, lee y descarga una copia.","Sostituire il bootloader dell'essiccatore? Prima leggi e scarica un backup.","Substituir o bootloader do secador? Antes, leia e transfira uma cópia.","Kurutucunun önyükleyicisi değiştirilsin mi? Önce bir yedek alıp indirin.","Nahradit bootloader sušičky? Nejprve načtěte a stáhněte zálohu.","Zastąpić bootloader suszarki? Najpierw odczytaj i pobierz kopię.","Замінити завантажувач сушарки? Спершу зчитайте й завантажте копію.","Αντικατάσταση του bootloader του στεγνωτηρίου; Πρώτα διαβάστε και κατεβάστε ένα αντίγραφο.","替换烘干机的引导程序？请先读取并下载备份。","乾燥機のブートローダーを置き換えますか？先にバックアップを読み取ってダウンロードしてください。","건조기 부트로더를 교체할까요? 먼저 백업을 읽어 다운로드하세요."],
+"frage_bk_lesen": ["Trockner neu starten und den kompletten Flash lesen (ca. 1 Minute)?","Restart the dryer and read the complete flash (about 1 minute)?","Redémarrer le séchoir et lire tout le flash (environ 1 minute) ?","¿Reiniciar el secador y leer todo el flash (aprox. 1 minuto)?","Riavviare l'essiccatore e leggere tutta la flash (circa 1 minuto)?","Reiniciar o secador e ler todo o flash (cerca de 1 minuto)?","Kurutucu yeniden başlatılıp tüm flash okunsun mu (yaklaşık 1 dakika)?","Restartovat sušičku a načíst celý flash (asi 1 minuta)?","Uruchomić ponownie suszarkę i odczytać całą pamięć flash (ok. 1 minuty)?","Перезапустити сушарку й зчитати всю флеш-пам'ять (близько 1 хвилини)?","Επανεκκίνηση του στεγνωτηρίου και ανάγνωση ολόκληρης της flash (περίπου 1 λεπτό);","重启烘干机并读取完整闪存（约 1 分钟）？","乾燥機を再起動してフラッシュ全体を読み取りますか？（約 1 分）","건조기를 재시작하고 전체 플래시를 읽을까요? (약 1분)"],
+"frage_bk_zurueck": ["Den kompletten Flash des Trockners mit dem Backup überschreiben (z. B. Originalfirmware)?","Overwrite the dryer's complete flash with the backup (e.g. original firmware)?","Écraser tout le flash du séchoir avec la sauvegarde (par ex. micrologiciel d'origine) ?","¿Sobrescribir todo el flash del secador con la copia (p. ej. firmware original)?","Sovrascrivere tutta la flash dell'essiccatore con il backup (ad es. firmware originale)?","Substituir todo o flash do secador pela cópia (p. ex. firmware original)?","Kurutucunun tüm flash belleğinin üzerine yedek yazılsın mı (ör. orijinal yazılım)?","Přepsat celý flash sušičky zálohou (např. původním firmwarem)?","Nadpisać całą pamięć flash suszarki kopią (np. oryginalnym firmware)?","Перезаписати всю флеш-пам'ять сушарки копією (напр. оригінальною прошивкою)?","Αντικατάσταση ολόκληρης της flash του στεγνωτηρίου με το αντίγραφο (π.χ. αρχικό υλικολογισμικό);","用备份覆盖烘干机的完整闪存（例如原厂固件）？","乾燥機のフラッシュ全体をバックアップで上書きしますか？（例：純正ファームウェア）","건조기의 전체 플래시를 백업으로 덮어쓸까요? (예: 순정 펌웨어)"],
+"sp_text": ["Gilt für das Display des Trockners und diese Seite.","Applies to the dryer's display and this page.","S'applique à l'écran du séchoir et à cette page.","Se aplica a la pantalla del secador y a esta página.","Vale per il display dell'essiccatore e per questa pagina.","Aplica-se ao ecrã do secador e a esta página.","Kurutucunun ekranı ve bu sayfa için geçerlidir.","Platí pro displej sušičky a tuto stránku.","Dotyczy wyświetlacza suszarki i tej strony.","Діє для дисплея сушарки та цієї сторінки.","Ισχύει για την οθόνη του στεγνωτηρίου και αυτή τη σελίδα.","适用于烘干机显示屏和本页面。","乾燥機のディスプレイとこのページに適用されます。","건조기 디스플레이와 이 페이지에 적용됩니다."],
+"sp_nur_seite": ["Ohne Verbindung zum Trockner gilt die Auswahl nur für diese Seite.","Without a connection to the dryer, the choice only applies to this page.","Sans connexion au séchoir, le choix ne s'applique qu'à cette page.","Sin conexión con el secador, la elección solo se aplica a esta página.","Senza connessione all'essiccatore la scelta vale solo per questa pagina.","Sem ligação ao secador, a escolha aplica-se apenas a esta página.","Kurutucuya bağlantı yokken seçim yalnızca bu sayfa için geçerlidir.","Bez spojení se sušičkou platí volba jen pro tuto stránku.","Bez połączenia z suszarką wybór dotyczy tylko tej strony.","Без зв'язку із сушаркою вибір діє лише для цієї сторінки.","Χωρίς σύνδεση με το στεγνωτήριο, η επιλογή ισχύει μόνο για αυτή τη σελίδα.","未连接烘干机时，选择仅适用于本页面。","乾燥機に接続していない場合、選択はこのページにのみ適用されます。","건조기와 연결되지 않은 경우 선택은 이 페이지에만 적용됩니다."],
+"sp_fehler": ["Sprache konnte am Trockner nicht gesetzt werden","Could not set the language on the dryer","Impossible de régler la langue du séchoir","No se pudo cambiar el idioma del secador","Impossibile impostare la lingua sull'essiccatore","Não foi possível definir o idioma no secador","Kurutucuda dil ayarlanamadı","Jazyk sušičky se nepodařilo nastavit","Nie udało się ustawić języka suszarki","Не вдалося встановити мову сушарки","Δεν ήταν δυνατή η αλλαγή γλώσσας στο στεγνωτήριο","无法设置烘干机语言","乾燥機の言語を設定できませんでした","건조기 언어를 설정할 수 없음"],
+"system": ["System","System","Système","Sistema","Sistema","Sistema","Sistem","Systém","System","Система","Σύστημα","系统","システム","시스템"],
+"silent": ["Silent-Modus","Silent mode","Mode silencieux","Modo silencioso","Modalità silenziosa","Modo silencioso","Sessiz mod","Tichý režim","Tryb cichy","Тихий режим","Αθόρυβη λειτουργία","静音模式","静音モード","저소음 모드"],
+"silent_text": ["Lüfter mit 70 % statt 100 %","Fans at 70 % instead of 100 %","Ventilateurs à 70 % au lieu de 100 %","Ventiladores al 70 % en lugar del 100 %","Ventole al 70 % anziché al 100 %","Ventoinhas a 70 % em vez de 100 %","Fanlar %100 yerine %70","Ventilátory na 70 % místo 100 %","Wentylatory 70 % zamiast 100 %","Вентилятори 70 % замість 100 %","Ανεμιστήρες στο 70 % αντί για 100 %","风扇以 70% 而非 100% 运行","ファンを 100% ではなく 70% で運転","팬을 100% 대신 70%로 운전"],
+"box_erkennung": ["Box-Erkennung","Box detection","Détection de boîte","Detección de caja","Rilevamento box","Deteção da caixa","Kutu algılama","Detekce boxu","Detekcja komory","Виявлення боксу","Ανίχνευση θήκης","料盒检测","ボックス検出","박스 감지"],
+"box_erkennung_text": ["Aus: Start auch ohne erkannte Box","Off: start even without a detected box","Désactivé : démarrage même sans boîte détectée","Desactivado: iniciar también sin caja detectada","Disattivo: avvio anche senza box rilevato","Desligado: iniciar mesmo sem caixa detetada","Kapalı: kutu algılanmasa da başlat","Vypnuto: spustit i bez rozpoznaného boxu","Wyłączony: start także bez wykrytego pojemnika","Вимк.: запуск навіть без виявленого боксу","Ανενεργό: έναρξη και χωρίς ανιχνευμένη θήκη","关闭：未检测到料盒时也可启动","オフ：ボックスが検出されなくても開始","꺼짐: 박스가 감지되지 않아도 시작"],
+"display_aus": ["Display aus nach","Screen off after","Écran éteint après","Apagar pantalla tras","Spegni schermo dopo","Desligar ecrã após","Ekranı kapatma süresi","Vypnout displej po","Wyłącz ekran po","Вимкнути екран через","Απενεργοποίηση οθόνης μετά από","息屏时间","画面オフまでの時間","화면 꺼짐 시간"],
+"einheit": ["Temperatureinheit","Temperature unit","Unité de température","Unidad de temperatura","Unità di temperatura","Unidade de temperatura","Sıcaklık birimi","Jednotka teploty","Jednostka temperatury","Одиниця температури","Μονάδα θερμοκρασίας","温度单位","温度単位","온도 단위"],
+"nie": ["Nie","Never","Jamais","Nunca","Mai","Nunca","Asla","Nikdy","Nigdy","Ніколи","Ποτέ","从不","なし","안 함"],
+"ein": ["Ein","On","Activé","Activado","Attivo","Ligado","Açık","Zapnuto","Włączony","Увімк.","Ενεργό","开","オン","켜짐"],
+"aus": ["Aus","Off","Désactivé","Desactivado","Disattivo","Desligado","Kapalı","Vypnuto","Wyłączony","Вимк.","Ανενεργό","关","オフ","꺼짐"],
+"sys_offline": ["Nur mit Verbindung zum Trockner einstellbar.","Only available while connected to the dryer.","Réglable uniquement avec une connexion au séchoir.","Solo se puede ajustar con conexión al secador.","Impostabile solo con connessione all'essiccatore.","Só pode ser ajustado com ligação ao secador.","Yalnızca kurutucuya bağlıyken ayarlanabilir.","Lze nastavit jen při spojení se sušičkou.","Ustawienia dostępne tylko przy połączeniu z suszarką.","Можна налаштувати лише за наявності зв'язку із сушаркою.","Ρυθμίζεται μόνο με σύνδεση στο στεγνωτήριο.","仅在连接烘干机时可设置。","乾燥機に接続している場合のみ設定できます。","건조기와 연결된 경우에만 설정할 수 있습니다."],
+"sys_alt": ["Die Firmware des Trockners ist zu alt – unter Firmware aktualisieren.","The dryer firmware is too old – update it under Firmware.","Le micrologiciel du séchoir est trop ancien – mettez-le à jour sous Micrologiciel.","El firmware del secador es demasiado antiguo: actualízalo en Firmware.","Il firmware dell'essiccatore è troppo vecchio – aggiornalo in Firmware.","O firmware do secador é demasiado antigo – atualize-o em Firmware.","Kurutucu yazılımı çok eski – Yazılım bölümünden güncelleyin.","Firmware sušičky je příliš starý – aktualizujte jej v části Firmware.","Firmware suszarki jest zbyt stary – zaktualizuj go w sekcji Firmware.","Прошивка сушарки застаріла – оновіть її в розділі «Прошивка».","Το υλικολογισμικό του στεγνωτηρίου είναι παλιό – ενημερώστε το στο Υλικολογισμικό.","烘干机固件版本过旧——请在“固件”中更新。","乾燥機のファームウェアが古すぎます。「ファームウェア」で更新してください。","건조기 펌웨어가 너무 오래되었습니다 – 펌웨어에서 업데이트하세요."],
+"einst_fehler": ["Einstellung konnte nicht gesetzt werden","Could not change the setting","Impossible de modifier le réglage","No se pudo cambiar el ajuste","Impossibile modificare l'impostazione","Não foi possível alterar a definição","Ayar değiştirilemedi","Nastavení se nepodařilo změnit","Nie udało się zmienić ustawienia","Не вдалося змінити налаштування","Δεν ήταν δυνατή η αλλαγή της ρύθμισης","无法更改设置","設定を変更できませんでした","설정을 변경할 수 없음"],
+"s_rom": ["Starte ROM-Bootloader ({0} Baud) …","Starting ROM bootloader ({0} baud) …","Démarrage du bootloader ROM ({0} bauds) …","Iniciando bootloader ROM ({0} baudios) …","Avvio bootloader ROM ({0} baud) …","A iniciar bootloader ROM ({0} baud) …","ROM önyükleyici başlatılıyor ({0} baud) …","Spouštění ROM bootloaderu ({0} Bd) …","Uruchamianie bootloadera ROM ({0} bodów) …","Запуск ROM-завантажувача ({0} бод) …","Εκκίνηση ROM bootloader ({0} baud) …","正在启动 ROM 引导程序（{0} 波特）…","ROM ブートローダーを起動中（{0} ボー）…","ROM 부트로더 시작 중 ({0} baud)…"],
+"s_loesche": ["Lösche Flash …","Erasing flash …","Effacement du flash …","Borrando flash …","Cancellazione flash …","A apagar o flash …","Flash siliniyor …","Mazání flashe …","Kasowanie pamięci flash …","Стирання флеш-пам'яті …","Διαγραφή flash …","正在擦除闪存…","フラッシュを消去中…","플래시 지우는 중…"],
+"s_schreibe": ["Schreibe …","Writing …","Écriture …","Escribiendo …","Scrittura …","A escrever …","Yazılıyor …","Zápis …","Zapisywanie …","Запис …","Εγγραφή …","正在写入…","書き込み中…","쓰는 중…"],
+"s_vergleiche": ["Vergleiche …","Verifying …","Vérification …","Verificando …","Verifica …","A verificar …","Doğrulanıyor …","Porovnávání …","Weryfikacja …","Порівняння …","Επαλήθευση …","正在校验…","照合中…","비교 중…"],
+"s_lese": ["Lese Flash …","Reading flash …","Lecture du flash …","Leyendo flash …","Lettura flash …","A ler o flash …","Flash okunuyor …","Čtení flashe …","Odczyt pamięci flash …","Читання флеш-пам'яті …","Ανάγνωση flash …","正在读取闪存…","フラッシュを読み取り中…","플래시 읽는 중…"],
+"s_warte": ["Warte auf den Trockner …","Waiting for the dryer …","Attente du séchoir …","Esperando al secador …","In attesa dell'essiccatore …","A aguardar o secador …","Kurutucu bekleniyor …","Čekání na sušičku …","Oczekiwanie na suszarkę …","Очікування сушарки …","Αναμονή για το στεγνωτήριο …","正在等待烘干机…","乾燥機を待機中…","건조기 대기 중…"],
+"s_prueft": ["Firmware prüft sich …","Firmware checking itself …","Le micrologiciel s'auto-vérifie …","El firmware se comprueba …","Il firmware si verifica …","O firmware verifica-se …","Yazılım kendini doğruluyor …","Firmware se kontroluje …","Firmware sprawdza się …","Прошивка перевіряє себе …","Το υλικολογισμικό αυτοελέγχεται …","固件自检中…","ファームウェアを自己検査中…","펌웨어 자체 점검 중…"],
+"s_fertig_konsole": ["Fertig (Konsole antwortet nicht – z. B. Originalfirmware)","Done (console not responding – e.g. original firmware)","Terminé (la console ne répond pas – par ex. micrologiciel d'origine)","Terminado (la consola no responde; p. ej. firmware original)","Terminato (la console non risponde – ad es. firmware originale)","Concluído (a consola não responde – p. ex. firmware original)","Tamamlandı (konsol yanıt vermiyor – ör. orijinal yazılım)","Hotovo (konzole neodpovídá – např. původní firmware)","Gotowe (konsola nie odpowiada – np. oryginalny firmware)","Готово (консоль не відповідає – напр. оригінальна прошивка)","Τέλος (η κονσόλα δεν αποκρίνεται – π.χ. αρχικό υλικολογισμικό)","完成（控制台无响应，例如原厂固件）","完了（コンソールが応答しません。例：純正ファームウェア）","완료 (콘솔 응답 없음 – 예: 순정 펌웨어)"],
+"s_fehler": ["Fehler: {0} – Vorgang wiederholen","Error: {0} – repeat the operation","Erreur : {0} – recommencez l'opération","Error: {0}: repite la operación","Errore: {0} – ripeti l'operazione","Erro: {0} – repita a operação","Hata: {0} – işlemi tekrarlayın","Chyba: {0} – opakujte akci","Błąd: {0} – powtórz operację","Помилка: {0} – повторіть дію","Σφάλμα: {0} – επαναλάβετε τη διαδικασία","错误：{0}——请重试","エラー：{0} – もう一度実行してください","오류: {0} – 다시 시도하세요"]
+}
+}
+</script>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// ---- Sprache -----------------------------------------------------------------
+const TEXTE = JSON.parse($("texte").textContent);
+const SPRACHEN = TEXTE.sprachen;
+let sprache = "de", si = 0; // aktive Sprache der Seite und ihr Index
+let geraetSprache = null;   // zuletzt vom Trockner gemeldet
+let sprachSperreBis = 0;    // nach eigener Auswahl kurz keine Meldung übernehmen
+let geraetSprachen = null;  // Kürzel, die der Trockner anbietet (null = unbekannt)
+let fahrenheit = false;     // Temperatureinheit des Trockners
+let einstSperreBis = 0;     // nach eigener Änderung kurz keine Meldung übernehmen
+const geraetVorgabe = [null, null]; // zuletzt vom Trockner gemeldete Vorgabe je Box
+
+// Text in der aktiven Sprache, {0}, {1} … durch die Argumente ersetzt
+function t(id, ...a) {
+  const z = TEXTE.texte[id];
+  const s = z ? z[si] || z[0] : id;
+  return s.replace(/\{(\d)\}/g, (_, n) => a[n] ?? "");
+}
+
+function uebersetzen(wurzel = document) {
+  wurzel.querySelectorAll("[data-t]").forEach((e) =>
+    e.textContent = t(e.dataset.t, e.dataset.tArg ? t(e.dataset.tArg) : ""));
+  wurzel.querySelectorAll("[data-t-title]").forEach((e) => {
+    e.title = t(e.dataset.tTitle);
+    if (e.hasAttribute("aria-label")) e.setAttribute("aria-label", e.title);
+  });
+  wurzel.querySelectorAll("[data-t-ph]").forEach((e) => e.placeholder = t(e.dataset.tPh));
+}
+
+function spracheSetzen(k) {
+  if (!SPRACHEN.includes(k)) return;
+  sprache = k;
+  si = SPRACHEN.indexOf(k);
+  try { localStorage.setItem("sprache", k); } catch (e) { /* privates Fenster */ }
+  document.documentElement.lang = k;
+  document.title = t("titel");
+  uebersetzen();
+  karten.forEach((k, i) => { uebersetzen(k); k.querySelector("h2").textContent = t("box") + " " + (i + 1);
+                             k.querySelector(".preset option").textContent = t("eigene"); });
+  sprachenZeigen();
+  if (letzterStatus) zeigen(letzterStatus);
+}
+
+function sprachenZeigen() {
+  const verbunden = letzterStatus && letzterStatus.verbunden;
+  $("sp_hinweis").textContent = t(verbunden ? "sp_text" : "sp_nur_seite");
+  const liste = verbunden && geraetSprachen && geraetSprachen.length ? geraetSprachen : SPRACHEN;
+  const ziel = $("sprachen");
+  ziel.textContent = "";
+  for (const k of liste) {
+    const i = SPRACHEN.indexOf(k);
+    if (i < 0) continue;
+    const b = document.createElement("button");
+    b.textContent = TEXTE.namen[i];
+    b.lang = k;
+    b.classList.toggle("aktiv", k === sprache);
+    b.onclick = () => spracheWaehlen(k);
+    ziel.appendChild(b);
+  }
+}
+
+async function spracheWaehlen(k) {
+  spracheSetzen(k);
+  if (!(letzterStatus && letzterStatus.verbunden)) return;
+  sprachSperreBis = Date.now() + 2000; // bis der Status die neue Sprache meldet
+  try {
+    const a = await api("/api/sprache", { sprache: k });
+    if (a.ok) geraetSprache = k;
+    else meldung(t("sp_fehler") + (a.fehler ? ": " + a.fehler : ""), true);
+  } catch (e) { meldung(t("modul_weg"), true); }
+}
+
+async function geraetSprachenLaden() {
+  geraetSprachen = [];
+  try {
+    const a = await api("/api/sprachen");
+    geraetSprachen = a.sprachen || [];
+  } catch (e) { /* bleibt leer: alle anbieten */ }
+  sprachenZeigen();
+}
+
+// Zu Beginn: zuletzt gewählte Sprache oder die des Browsers; der Trockner
+// meldet seine mit dem ersten Status und hat dann Vorrang.
+const ZUSTAND = { bereit: "bereit", trocknen: "trocknet", pause: "pausiert", fertig: "fertig",
+                  fehler: "fehler", fehlt: "box_fehlt" };
+const FEHLER = { 1: "f_sensor", 2: "f_ueber", 3: "f_heizung" };
+// Wie voreinstellungen[] in firmware/ui/e1_ui.c (geprüft von test/test_web.py)
+const PRESETS = [
+  { name: "PLA / PVA", soll: 50, dauer: 360 },
+  { name: "PETG / TPU", soll: 60, dauer: 360 },
+  { name: "ABS / ASA", soll: 80, dauer: 240 },
+  { name: "PA (Nylon) / PC", soll: 80, dauer: 720 },
+];
+const vorgabe = [{ soll: 50, dauer: 360 }, { soll: 50, dauer: 360 }]; // PLA wie am Gerät
+const karten = [];
+let letzterStatus = null;
+let wlanGezeigt = false;
+
+// In das sichtbare Meldungsfeld: im offenen Modal dessen eigenes
+function meldung(text, fehler) {
+  const offen = $("einstellungen").open;
+  for (const [id, hier] of [["meldung", !offen], ["einst_meldung", offen]]) {
+    $(id).textContent = hier ? text || "" : "";
+    $(id).className = "meldung" + (hier && fehler ? " fehler" : "");
+  }
+}
+
+async function api(pfad, daten, roh) {
+  const opt = daten === undefined ? {} : roh
+    ? { method: "POST", body: daten }
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) };
+  const r = await fetch(pfad, opt);
+  return r.json();
+}
+
+const hm = (min) => [String(Math.floor(min / 60)).padStart(2, "0"), String(min % 60).padStart(2, "0")];
+// Temperaturen kommen in °C; Anzeige in der Einheit des Trockners
+const inEinheit = (c) => fahrenheit ? c * 9 / 5 + 32 : c;
+const einheit = () => fahrenheit ? "°F" : "°C";
+const grad = (w) => (w === null || w === undefined) ? "--" : inEinheit(w).toFixed(1) + einheit();
+const gradGanz = (w) => Math.round(inEinheit(w)) + einheit();
+
+function vorgabeZeigen(i) {
+  const k = karten[i], v = vorgabe[i], [h, m] = hm(v.dauer);
+  k.querySelector(".v_soll").textContent = gradGanz(v.soll);
+  k.querySelector(".v_dauer").textContent = h + ":" + m + " h";
+  // Passt die Vorgabe zu einem Preset, steht es in der Auswahl, sonst „Eigene Werte“
+  const p = PRESETS.findIndex((p) => p.soll === v.soll && p.dauer === v.dauer);
+  k.querySelector(".preset").value = p < 0 ? "" : String(p);
+}
+
+function boxBauen(i) {
+  const k = $("box_vorlage").content.firstElementChild.cloneNode(true);
+  k.querySelectorAll("[data-schritt]").forEach((b) => b.onclick = () => {
+    const [, feld, d] = b.dataset.schritt.match(/(soll|dauer)([+-]\d+)/);
+    const v = vorgabe[i];
+    v[feld] = feld === "soll" ? Math.min(80, Math.max(35, v.soll + +d)) // wie die Firmware
+                              : Math.min(5999, Math.max(30, v.dauer + +d));
+    vorgabeZeigen(i);
+  });
+  const auswahl = k.querySelector(".preset");
+  auswahl.add(new Option(t("eigene"), ""));
+  PRESETS.forEach((p, n) => auswahl.add(new Option(p.name, String(n))));
+  auswahl.onchange = () => {
+    const p = PRESETS[auswahl.value];
+    if (p) { vorgabe[i].soll = p.soll; vorgabe[i].dauer = p.dauer; }
+    vorgabeZeigen(i);
+  };
+  k.querySelectorAll("[data-befehl]").forEach((b) => b.onclick = () => befehl(i, b.dataset.befehl));
+  uebersetzen(k);
+  k.querySelector("h2").textContent = t("box") + " " + (i + 1);
+  $("boxen").appendChild(k);
+  karten.push(k);
+  vorgabeZeigen(i);
+}
+
+async function befehl(i, b) {
+  const d = { befehl: b, box: i + 1 };
+  if (b === "start") { d.temp = vorgabe[i].soll; d.min = vorgabe[i].dauer; }
+  try {
+    const a = await api("/api/befehl", d);
+    meldung(a.ok ? "" : t("box") + " " + (i + 1) + ": " + a.fehler, !a.ok);
+  } catch (e) { meldung(t("modul_weg"), true); }
+  aktualisieren();
+}
+
+function boxZeigen(i, b, verbunden) {
+  const k = karten[i];
+  const z = verbunden ? b.zustand : "unbekannt";
+  // Oben rechts der echte Zustand: ohne Box „Box fehlt“ statt „Bereit“/„Fertig“;
+  // Trocknen, Pause und Fehler bleiben sichtbar (Box fehlt dann unten).
+  const fehlt = verbunden && !b.box && (z === "bereit" || z === "fertig");
+  const anzeige = fehlt ? "fehlt" : z;
+  const zs = k.querySelector(".zustand");
+  zs.textContent = ZUSTAND[anzeige] ? t(ZUSTAND[anzeige]) : anzeige === "unbekannt" ? "–" : anzeige;
+  zs.className = "zustand " + anzeige;
+  k.querySelector(".wert").textContent = grad(b.ist);
+  k.querySelector(".soll b").textContent = b.soll ? gradGanz(b.soll) : "--";
+  k.querySelector(".rf").textContent = b.rf === null ? "--" : b.rf.toFixed(0) + " %";
+  const [h, m] = hm(b.rest_min);
+  k.querySelector(".h").textContent = b.rest_min ? h : "--";
+  k.querySelector(".m").textContent = b.rest_min ? m : "--";
+  const info = [];
+  if (verbunden && !b.box && !fehlt) info.push(t("box_fehlt"));
+  if (b.fehler) info.push(FEHLER[b.fehler] ? t(FEHLER[b.fehler]) : t("fehler") + " " + b.fehler);
+  if (z === "trocknen") info.push(t("heizung_info", b.leistung.toFixed(0), b.luefter));
+  k.querySelector(".info").textContent = info.join(" · ");
+  const laeuft = z === "trocknen" || z === "pause";
+  const [start, pause, stopp] = k.querySelectorAll("[data-befehl]");
+  start.textContent = t(z === "fehler" ? "quittieren" : "start");
+  start.dataset.befehl = z === "fehler" ? "quittieren" : "start";
+  start.disabled = !verbunden || laeuft || (fehlt && z === "bereit");
+  pause.textContent = t(z === "pause" ? "weiter" : "pause");
+  pause.dataset.befehl = z === "pause" ? "weiter" : "pause";
+  pause.disabled = !verbunden || !laeuft;
+  stopp.disabled = !verbunden || !(laeuft || z === "fertig");
+  k.querySelector(".vorgabe").classList.toggle("versteckt", laeuft);
+}
+
+function wlanZeigen(w) {
+  const v = $("verbindung");
+  const e1 = letzterStatus && letzterStatus.verbunden;
+  v.textContent = t(e1 ? "trockner_verbunden" : "keine_verbindung");
+  v.className = "chip " + (e1 ? "ok" : "fehler");
+  let s = w.verbunden ? t("wlan_mit", w.ssid, w.ip) : t("wlan_nicht");
+  if (w.hotspot) s += " · " + t("hotspot_name", "E1-Trockner");
+  if (w.versuch === "verbinde") s = t("verbinde_mit", w.ssid);
+  if (w.versuch === "fehler") s = t("verbindung_fehl", w.ssid);
+  $("wlan_info").textContent = s;
+  // Kopfzeile: WLAN-Zustand und Adresse unter dem Trockner-Status
+  const wk = $("wlan_kopf");
+  wk.textContent = t(w.verbunden ? "wlan_verbunden" : w.hotspot ? "hotspot_aktiv" : "wlan_getrennt");
+  wk.className = "chip" + (w.verbunden ? " ok" : w.hotspot ? "" : " fehler");
+  $("wlan_ip").textContent = w.verbunden ? w.ip : "";
+  const einrichten = w.hotspot && !w.verbunden && !w.ssid;
+  const inhalt = $("einrichtung_inhalt");
+  $("einrichtung").classList.toggle("versteckt", !(einrichten || (w.hotspot && w.versuch !== "keiner")));
+  inhalt.textContent = w.versuch === "ok" ? t("einrichtung_fertig", "http://" + w.ip)
+    : einrichten ? t("einrichtung_hinweis") : s;
+  // Erste Einrichtung über den Hotspot: gleich zum WLAN-Reiter
+  if (einrichten && !wlanGezeigt && !location.hash) location.hash = "#einstellungen/wlan";
+  wlanGezeigt = true;
+}
+
+// Fortschritt eines Abschnitts (fw, bk, bl, ota): prozent null = ohne Balken
+// (nur Ergebnistext), text leer = ausblenden.
+const hochladend = {}; // Abschnitt -> true, solange der Browser hochlädt
+const ergebnis = {};   // Abschnitt -> letztes Hochlade-Ergebnis {id, zusatz, fehler}
+function fortschritt(k, prozent, text, fehler) {
+  const f = $(k + "_fortschritt");
+  f.classList.toggle("versteckt", !text);
+  f.querySelector(".balken").classList.toggle("versteckt", prozent === null);
+  f.querySelector(".balken div").style.width = (prozent || 0) + "%";
+  const z = f.querySelector(".klein");
+  z.textContent = text || "";
+  z.style.color = fehler ? "var(--rot)" : "";
+}
+const ergebnisText = (e) => t(e.id) + (e.zusatz ? ": " + e.zusatz : "");
+
+// Schrittmeldungen des Moduls (e1_stm32.c, deutsch) in die aktive Sprache
+const SCHRITTE = [
+  [/^Starte ROM-Bootloader \((\d+) Baud\) …$/, "s_rom"], [/^Lösche Flash …$/, "s_loesche"],
+  [/^Schreibe …$/, "s_schreibe"], [/^Vergleiche …$/, "s_vergleiche"], [/^Lese Flash …$/, "s_lese"],
+  [/^Warte auf den Trockner …$/, "s_warte"], [/^Firmware prüft sich …$/, "s_prueft"],
+  [/^Fertig$/, "fertig"], [/^Fertig \(Konsole antwortet nicht/, "s_fertig_konsole"],
+  [/^Fehler: (.*) – Vorgang wiederholen$/, "s_fehler"],
+];
+function schrittText(s) {
+  for (const [muster, id] of SCHRITTE) {
+    const m = s.match(muster);
+    if (m) return t(id, ...m.slice(1));
+  }
+  return s;
+}
+
+// Aufträge des Moduls am Trockner und ihr Abschnitt
+const AUFTRAG_ABSCHNITT = { installieren: "fw", bootloader: "bl", backup: "bk", wiederherstellen: "bk" };
+
+function updateZeigen(u) {
+  const kib = (b) => Math.round(b / 1024) + " KiB";
+  $("fw_info").textContent = [u.firmware ? t("fw_bereit", kib(u.firmware)) : t("keine_fw"),
+    u.e1_version ? t("e1_meldet", u.e1_version) : ""].filter(Boolean).join(" · ");
+  const zu = AUFTRAG_ABSCHNITT[u.aktion];
+  for (const k of ["fw", "bl", "bk"]) {
+    if (hochladend[k]) continue;
+    if (k === zu && u.aktiv) fortschritt(k, u.prozent, schrittText(u.schritt) + " " + u.prozent + " %");
+    else if (ergebnis[k]) fortschritt(k, null, ergebnisText(ergebnis[k]), ergebnis[k].fehler);
+    else if (k === zu && u.schritt && u.schritt !== "bereit") fortschritt(k, null, schrittText(u.schritt), u.fehler);
+    else fortschritt(k, null, "");
+  }
+  if (!hochladend.ota && ergebnis.ota) fortschritt("ota", null, ergebnisText(ergebnis.ota), ergebnis.ota.fehler);
+  $("backup_info").textContent = u.backup ? t("backup_vorhanden", kib(u.backup)) : t("kein_backup");
+  $("fw_installieren").disabled = u.aktiv || !u.firmware;
+  $("bl_info").textContent = u.bootloader ? t("bl_bereit", kib(u.bootloader)) : t("kein_bl");
+  $("bl_installieren").disabled = u.aktiv || !u.bootloader;
+  $("bk_zurueck").disabled = u.aktiv || !u.backup;
+  $("bk_runter").classList.toggle("versteckt", !u.backup);
+  for (const id of ["fw_hochladen", "bl_hochladen", "bk_lesen", "bk_hochladen"]) $(id).disabled = u.aktiv;
+}
+
+// Seite System: Einstellungen des Trockners (null = ältere Firmware/keine Verbindung)
+function geraetZeigen(g, verbunden) {
+  const h = $("sys_hinweis");
+  h.textContent = !verbunden ? t("sys_offline") : !g ? t("sys_alt") : "";
+  h.classList.toggle("versteckt", !h.textContent);
+  const werte = g ? { silent: g.silent ? "1" : "0", box: g.box_erkennung ? "1" : "0",
+                      display: String(g.display_aus), einheit: g.fahrenheit ? "f" : "c" } : {};
+  const gesperrt = Date.now() < einstSperreBis;
+  document.querySelectorAll("#system .einst").forEach((z) =>
+    z.querySelectorAll("button").forEach((b) => {
+      b.disabled = !g;
+      if (!gesperrt) b.classList.toggle("aktiv", b.dataset.wert === werte[z.dataset.name]);
+    }));
+}
+
+document.querySelectorAll("#system .einst").forEach((z) =>
+  z.querySelectorAll("button").forEach((b) => b.onclick = async () => {
+    z.querySelectorAll("button").forEach((x) => x.classList.toggle("aktiv", x === b));
+    einstSperreBis = Date.now() + 1500; // bis der Status den neuen Wert meldet
+    try {
+      const a = await api("/api/einstellung", { name: z.dataset.name, wert: b.dataset.wert });
+      if (!a.ok) { einstSperreBis = 0; meldung(t("einst_fehler") + (a.fehler ? ": " + a.fehler : ""), true); }
+    } catch (e) { einstSperreBis = 0; meldung(t("modul_weg"), true); }
+    aktualisieren();
+  }));
+
+// Vorgabe einer Box übernehmen, wenn der Trockner eine neue meldet (Start
+// oder Änderung am Display); eigene Änderungen hier bleiben bis dahin.
+function vorgabeUebernehmen(v) {
+  if (!v) return;
+  v.forEach((b, i) => {
+    const schluessel = b.soll + "/" + b.dauer;
+    if (schluessel === geraetVorgabe[i]) return;
+    geraetVorgabe[i] = schluessel;
+    vorgabe[i] = { soll: Math.min(80, Math.max(35, Math.round(b.soll))),
+                   dauer: Math.min(5999, Math.max(30, b.dauer)) };
+    vorgabeZeigen(i);
+  });
+}
+
+// Status anzeigen (auch erneut nach einem Sprachwechsel)
+function zeigen(s) {
+  // Sprache des Trockners übernehmen, wenn er eine andere meldet
+  if (s.sprache && s.sprache !== geraetSprache && Date.now() > sprachSperreBis) {
+    geraetSprache = s.sprache;
+    if (s.sprache !== sprache) { spracheSetzen(s.sprache); return; } // zeigt erneut
+  }
+  if (s.verbunden && geraetSprachen === null) geraetSprachenLaden();
+  if (!s.verbunden && geraetSprachen !== null) { geraetSprachen = null; geraetSprache = null; sprachenZeigen(); }
+  const g = s.verbunden ? s.geraet || null : null;
+  if (!!(g && g.fahrenheit) !== fahrenheit) {
+    fahrenheit = !!(g && g.fahrenheit);
+    karten.forEach((k, i) => vorgabeZeigen(i));
+  }
+  if (g) vorgabeUebernehmen(g.vorgabe);
+  geraetZeigen(g, s.verbunden);
+  s.boxen.forEach((b, i) => boxZeigen(i, b, s.verbunden));
+  wlanZeigen(s.wlan);
+  updateZeigen(s.e1_update);
+  $("esp_info").textContent = t("version") + " " + s.version + " · MQTT " + t(s.mqtt ? "mqtt_verbunden" : "mqtt_aus");
+}
+
+async function aktualisieren() {
+  try {
+    const r = await fetch("/api/status", { signal: AbortSignal.timeout(3000) });
+    const s = await r.json();
+    const warVerbunden = letzterStatus && letzterStatus.verbunden;
+    letzterStatus = s;
+    if (!!s.verbunden !== !!warVerbunden) sprachenZeigen();
+    zeigen(s);
+  } catch (e) {
+    $("verbindung").textContent = t("modul_weg");
+    $("wlan_kopf").textContent = $("wlan_ip").textContent = "";
+    $("verbindung").className = "chip fehler";
+  }
+}
+
+$("netze_suchen").onclick = async () => {
+  $("netze").textContent = t("suche");
+  try {
+    const netze = await api("/api/wlan/scan");
+    $("netze").textContent = netze.length ? "" : t("keine_netze");
+    netze.forEach((n) => {
+      const b = document.createElement("button");
+      const name = document.createElement("span");
+      name.textContent = n.ssid;
+      const st = document.createElement("span");
+      st.className = "klein";
+      st.textContent = t(n.rssi > -60 ? "stark" : n.rssi > -75 ? "mittel" : "schwach") + (n.offen ? ", " + t("offen") : "");
+      b.append(name, st);
+      b.onclick = () => { $("ssid").value = n.ssid; $("pass").focus(); };
+      $("netze").appendChild(b);
+    });
+  } catch (e) { $("netze").textContent = t("suche_fehler"); }
+};
+
+$("verbinden").onclick = async () => {
+  const a = await api("/api/wlan", { ssid: $("ssid").value, pass: $("pass").value });
+  meldung(t(a.ok ? "verbinde" : "ungueltig"), !a.ok);
+};
+
+$("mqtt_sichern").onclick = async () => {
+  const d = {};
+  for (const f of ["mqtt_uri", "mqtt_user", "mqtt_pass"]) d[f] = $(f).value;
+  const a = await api("/api/einstellungen", d);
+  meldung(a.ok ? t("gespeichert") : t("speichern_fehler") + (a.fehler ? ": " + a.fehler : ""), !a.ok);
+};
+
+function senden(pfad, datei, beiFortschritt) {
+  return new Promise((fertig, fehler) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", pfad);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) beiFortschritt(Math.round(e.loaded * 100 / e.total)); };
+    x.onload = () => { try { fertig(JSON.parse(x.responseText)); } catch (e) { fehler(e); } };
+    x.onerror = () => fehler(new Error("Netz"));
+    x.send(datei);
+  });
+}
+
+// Datei aus dem Feld k hochladen, Fortschritt im Abschnitt k; true = angenommen.
+// Fehlergründe des Moduls kommen auf Deutsch und werden angehängt.
+async function hochladen(k, pfad, ok, abgelehnt = "abgelehnt") {
+  const f = $(k).files[0];
+  if (!f) return false;
+  hochladend[k] = true;
+  meldung("");
+  let a;
+  try {
+    a = await senden(pfad, f, (p) => fortschritt(k, p, p < 100 ? t("lade_hoch", p) : t("pruefe")));
+  } catch (e) { a = { ok: false, grund: "unterbrochen" }; }
+  hochladend[k] = false;
+  ergebnis[k] = a.ok ? { id: ok } : { id: a.grund || abgelehnt, zusatz: a.fehler, fehler: true };
+  fortschritt(k, null, ergebnisText(ergebnis[k]), ergebnis[k].fehler);
+  aktualisieren();
+  return a.ok;
+}
+
+async function auftrag(pfad, frage) {
+  if (frage && !confirm(t(frage))) return;
+  for (const k in ergebnis) delete ergebnis[k]; // ab jetzt zeigt der Auftrag seinen Fortschritt
+  const a = await api(pfad, {});
+  meldung(a.ok ? "" : a.fehler, !a.ok);
+  aktualisieren();
+}
+
+$("fw_hochladen").onclick = () => hochladen("fw", "/api/e1/firmware", "fw_geprueft");
+$("fw_installieren").onclick = () => auftrag("/api/e1/installieren", "frage_fw");
+$("bl_hochladen").onclick = () => hochladen("bl", "/api/e1/bootloader", "bl_geprueft");
+$("bl_installieren").onclick = () => auftrag("/api/e1/bootloader_installieren", "frage_bl");
+$("bk_lesen").onclick = () => auftrag("/api/e1/backup_lesen", "frage_bk_lesen");
+$("bk_hochladen").onclick = () => hochladen("bk", "/api/e1/backup", "bk_geprueft");
+$("bk_zurueck").onclick = () => auftrag("/api/e1/wiederherstellen", "frage_bk_zurueck");
+
+// OTA: das Modul schreibt beim Empfang, Hochladen = Flashen
+$("ota_hochladen").onclick = () => hochladen("ota", "/api/ota", "ota_ok", "ota_fehler");
+
+(async () => {
+  try {
+    const e = await api("/api/einstellungen");
+    $("mqtt_uri").value = e.mqtt_uri;
+    $("mqtt_user").value = e.mqtt_user;
+  } catch (e) { /* Modul startet evtl. gerade */ }
+})();
+// Einstellungen als Modal; Adresse "#einstellungen[/<seite>]", damit
+// Neuladen und Zurück funktionieren.
+const einst = $("einstellungen");
+function ansichtZeigen() {
+  const m = location.hash.match(/^#einstellungen(?:\/(\w+))?$/);
+  $("zahnrad").classList.toggle("aktiv", !!m);
+  if (!m) { if (einst.open) einst.close(); return; }
+  const seite = document.querySelector('[data-reiter="' + m[1] + '"]') ? m[1] : "wlan";
+  if (!einst.open) einst.showModal();
+  document.querySelectorAll("[data-reiter]").forEach((b) => {
+    b.classList.toggle("aktiv", b.dataset.reiter === seite);
+    b.setAttribute("aria-current", b.dataset.reiter === seite ? "page" : "false");
+  });
+  document.querySelectorAll("[data-seite]").forEach((s) =>
+    s.classList.toggle("versteckt", !s.dataset.seite.split(" ").includes(seite)));
+  $("einst_inhalt").scrollTop = 0;
+}
+const einstSchliessen = () => { if (location.hash) history.pushState(null, "", location.pathname); ansichtZeigen(); };
+$("zahnrad").onclick = () => { location.hash = "#einstellungen"; };
+$("einst_zu").onclick = einstSchliessen;
+einst.addEventListener("cancel", (e) => { e.preventDefault(); einstSchliessen(); }); // Esc
+einst.addEventListener("click", (e) => { if (e.target === einst) einstSchliessen(); }); // Hintergrund
+document.querySelectorAll("[data-reiter]").forEach((b) =>
+  b.onclick = () => { location.hash = "#einstellungen/" + b.dataset.reiter; });
+window.addEventListener("hashchange", ansichtZeigen);
+window.addEventListener("popstate", ansichtZeigen);
+ansichtZeigen();
+
+boxBauen(0);
+boxBauen(1);
+{
+  let gemerkt = null;
+  try { gemerkt = localStorage.getItem("sprache"); } catch (e) { /* privates Fenster */ }
+  const browser = (navigator.language || "").slice(0, 2).toLowerCase();
+  spracheSetzen(SPRACHEN.includes(gemerkt) ? gemerkt : SPRACHEN.includes(browser) ? browser : "de");
+}
+// Alle 0,5 s (das Modul fragt den Trockner ebenso oft ab); erst nach der
+// Antwort neu, damit sich nichts staut. Im Hintergrund-Tab seltener.
+(async function abfragen() {
+  await aktualisieren();
+  setTimeout(abfragen, document.hidden ? 5000 : 500);
+})();
+</script>
+</body>
+</html>

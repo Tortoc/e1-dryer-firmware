@@ -1,0 +1,35 @@
+# Originaldateien von Chitu (proprietär, nicht ins Repo)
+/v[0-9]*/
+
+# Daraus abgeleitete Binär-/Codeabzüge der Originalfirmware
+/analysis/*.bin
+*decompiled*.c
+
+# Ghidra-Projekte (enthalten importierte Originalbinärdaten)
+*.gpr
+*.rep/
+*.lock
+*.lock~
+
+# Aus den Originalressourcen gerenderte Bilder/Schriften
+/analysis/*_preview.png
+/analysis/ui_decoder/*.png
+
+# Künftige Flash-Abzüge vom Gerät (proprietär)
+/hardware/backup/
+
+# Python/Build
+__pycache__/
+*.pyc
+build/
+
+# Versionsvergleich: Befehlslisten/Fingerabdrücke der Originalfirmware
+/analysis/versionsvergleich/fp_*.tsv
+/analysis/versionsvergleich/listing_*.txt
+
+# ESP-IDF: erzeugte Konfiguration (Vorgaben in esp32/sdkconfig.defaults)
+/esp32/sdkconfig
+/esp32/sdkconfig.old
+
+# Editor-Einstellungen (lokale Pfade)
+/.vscode/
