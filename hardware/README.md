@@ -241,23 +241,3 @@ Pinnummern zählen von `RST` aus; quadratische Pads (Pin-1-Markierung) sind bei
 **Netzteil (rechter Teil)**: Netzspannungsbereich durch **Frässchlitze**
 (Kriechstreckenverlängerung) vom Logikteil getrennt, breite Leiterbahnen zu den
 Triacs/Klemmen. Bestätigt die Trennung 230 V ↔ Kleinspannung.
-
-## Offene Fragen / benötigte Fotos
-
-1. ~~Hauptplatine von oben~~ weitgehend erledigt (Foto 04–06). Noch offen:
-   Typenaufdruck der Triacs `U5/U3` (seitlich) und von `U11` (scharf, nah).
-   Ursprünglich: Hauptplatine senkrecht von oben, formatfüllend und scharf (Siebdruck lesbar),
-   besonders: Steckerbeschriftungen, SOIC-8-Beschriftung, ICs bei `OUT1/OUT2`,
-   Beschriftung der TO-220-Bauteile (seitlich fotografieren).
-2. ~~Rückseite der Hauptplatine~~ erledigt (Foto 07–09).
-   Ursprünglich: Rückseite der Hauptplatine (dafür abschrauben, Kabel vorher fotografieren):
-   Suche nach SWD-Pads (`SWDIO/DIO`, `SWCLK/CLK`, `GND`, `3V3`, ggf. `NRST`) und
-   UART-Pads (`TX`, `RX`).
-3. Display-/Frontplatine (beide Seiten; USB-C sitzt nicht dort, sondern auf der
-   Hauptplatine) – niedrige Priorität.
-4. ~~Sensorplatine nah~~ erledigt (Foto 02/03); Sensorchip-Beschriftung
-   bleibt unlesbar – optional Makrofoto von `U1`.
-5. ~~NRST/BOOT0~~ erledigt: Debug-Header `RST GND TX RX BOOT0 TCK GND DIO 3V3`.
-6. Typenschild/Aufdruck der Heizelemente (Leistung, Spannung), falls zugänglich.
-7. Durchgangsmessungen – **derzeit kein Multimeter verfügbar**, zurückgestellt (Gerät stromlos!): `LIM3`/`LIM4` ↔ `TCK`/`DIO`;
-   Sensorkabel-Adern ↔ `SEN1`-Pins; Header-GND ↔ 12-V-Minus.

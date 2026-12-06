@@ -5,10 +5,6 @@ internen Flash** (Bootloader + Originalfirmware), den OTP-/Systembereich und
 die Option Bytes des Chips **nur lesend** sichern. Die Skripte hier schreiben,
 löschen und entsperren nichts (siehe [Sicherheit](#sicherheit)).
 
-Getestet ist alles **nur offline** (Syntax, Konfiguration ohne Adapter,
-Python-Tests, Ablauf gegen ein simuliertes `openocd`). Mit echter Hardware ist
-noch nichts gelaufen – erste Ausführung bitte aufmerksam beobachten.
-
 ## Kurzfassung (exakte Befehle)
 
 Im Wurzelverzeichnis des Repos:
@@ -261,19 +257,6 @@ Umgebungsvariablen: `E1_SPEEDS` (Takte in kHz, Standard `"480 100"`),
 `E1_BACKUP_ROOT` (Ablage, Standard `hardware/backup`).
 
 Tests: `python3 -I hardware/backup_tools/test_analyze_dump.py`.
-
-## Arbeitsstand
-
-* 2026-11-15: Gerüst angelegt.
-* 2026-11-15: Erledigt: `check_setup.sh`, `identify.sh`, `dump_flash.sh`,
-  `common.sh`, `e1_readonly.cfg`, `e1_procs.tcl`, `e1_idinfo.py`,
-  `analyze_dump.py`, `test_analyze_dump.py` (27 Tests bestanden, inkl.
-  simuliertem Abzug), Anleitung. OpenOCD lädt die Konfiguration ohne Adapter
-  fehlerfrei; Fehlerbild ohne ST-Link ist `Error: open failed` (erwartet).
-  shellcheck ist nicht installiert, nur `sh -n` geprüft.
-* Offen: erster Lauf mit echtem ST-Link (Takt, NRST-Verhalten des Klons,
-  tatsächliche Dauer); Verhalten von `read_memory` über HLA bei RDP Level 1
-  (erwartet: Register lesbar, Flash nicht) ist nicht praktisch geprüft.
 
 ## Auswertung des Backups
 

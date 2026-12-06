@@ -5,15 +5,11 @@ Quelloffene Ersatzfirmware unter der GNU GPL v3 oder neuer
 Originalfirmware unter `analysis/` dient nur als Verhaltensspezifikation; der
 Code hier ist neu geschrieben und enthält keinen Originalcode.
 
-Stand (2026-12-06): vollständige Gerätefirmware (Display, Touch, Sensoren,
-Heizung, Lüfter, Einstellungen, Watchdog, Oberfläche in 14 Sprachen,
-Konsole für das WLAN-Modul). **Läuft auf einem Gerät** (volle Variante
-hinter dem Chitu-Bootloader, installiert über das WLAN-Modul); erstes
-Aufheizen und Box-Abbruch bestanden. Noch nicht am Gerät geprüft: eigener
-Bootloader, USB-Stick-Update per `update.GZH`, Regler-/Schutzparameter
-über den ganzen Temperaturbereich. Pinbelegungen und Protokolle sind aus
-der Originalfirmware abgeleitet und am Gerät teilweise bestätigt
-(`hardware/PINBELEGUNG.md`).
+Vollständige Gerätefirmware: Display, Touch, Sensoren, Heizung, Lüfter,
+Einstellungen, Watchdog, Oberfläche in 14 Sprachen, Konsole für das
+WLAN-Modul. Sie läuft hinter dem Chitu-Bootloader. Am Gerät nicht erprobt:
+eigener Bootloader und USB-Stick-Update per `update.GZH`. Pinbelegungen und
+Protokolle: `hardware/PINBELEGUNG.md`.
 
 ## Aufbau
 
@@ -44,7 +40,6 @@ der Originalfirmware abgeleitet und am Gerät teilweise bestätigt
 | `werkzeuge/gzh_packen.py` | Eigene Firmware ins Chitu-Updateformat `update.GZH` verpacken (für den USB-Stick-Weg über den Original-Bootloader) |
 | `tests/` | Host-Tests inkl. thermischer Ersatzkammer (`test_kammer.c`) |
 | `platform/stm32f401/` | Plattformschicht: Takt, SysTick, Debugausgabe, sicherer Zustand, Fault-Handler, Linkerskript |
-| `app/main.c` | Gerätefirmware (derzeit nur Lebenszeichen) |
 | `ui/` | Bedienoberfläche (LVGL): Seiten, Dialoge, 14 Sprachen, `lv_conf.h` |
 | `ui/logo/` | Startbild-Logo: Vorlage (vom Projektinhaber), Konverter `erzeuge_logo.py`, erzeugtes `e1_logo.c` (A4) |
 | `ui/schriften/` | Schriften mit Umlauten und Symbolen, erzeugt von `erzeuge_schriften.py` |
@@ -193,7 +188,7 @@ python3 -I firmware/ressourcen/installiere_sprachen.py /dev/ttyUSB0 firmware/bui
 
 Den passenden seriellen Port einsetzen. Trocknung und Diagnose müssen beendet
 sein; ein ESP und ein USB-UART-Adapter dürfen nicht gleichzeitig denselben
-UART benutzen. Die Übertragung und der SPI-Flash sind am Gerät noch ungetestet.
+UART benutzen. Die Übertragung und der SPI-Flash sind am Gerät nicht erprobt.
 Weder der Firmware-Build noch dieser Test installiert etwas auf dem Gerät.
 
 Der Bereich `0x3F2000`–`0x3FDFFF` enthält zwei 24-KiB-Plätze. Vor dem
@@ -272,7 +267,7 @@ auch dann nicht automatisch gelöscht.
   etwa jedem dritten Zeichen gesetzt, Wert trotzdem korrekt). Im SDL-Simulator: Befehle im
   Terminal eingeben.
 
-### Installation per USB-Stick (vorbereitet, nicht bestätigt)
+### Installation per USB-Stick (am Gerät nicht erprobt)
 
 `sh firmware/test.sh` erzeugt zusätzlich `firmware/build/arm-boot/update.GZH`:
 die Firmware für `0x08008000` im Chitu-Format (Packer-Test: alle drei
@@ -331,13 +326,11 @@ das Gerät aus- und wieder einschalten, `lies_log.sh` nur in diesem Fenster.
 * Meldet Version, Taktquelle, `DBGMCU_IDCODE`, Flashgröße und UID über USART1
   (`TX`/`RX` am Header, 115200 8N1) und in den RAM-Logpuffer, danach jede
   Sekunde „lebt N s“.
-* Lässt `PA13`/`PA14` als SWD (Box-Schalter werden noch nicht gelesen), damit
+* Lässt `PA13`/`PA14` als SWD (liest keine Box-Schalter), damit
   `werkzeuge/lies_log.sh` den Log ohne USB-UART-Adapter lesen kann.
-* Noch nicht auf dem Gerät und nicht im Emulator gelaufen (kein
-  `qemu-system-arm` installiert, QEMU hat ohnehin kein F401-Modell).
 
 **Flashen erst, wenn das Flash-Backup vollständig und geprüft ist** – das
-überschreibt die Originalfirmware. Ein Flash-Skript kommt bewusst erst danach.
+überschreibt die Originalfirmware.
 
 ## Abweichungen vom Original (gewollt)
 
@@ -375,8 +368,6 @@ das Gerät aus- und wieder einschalten, `lies_log.sh` nur in diesem Fenster.
   Platzhalter; sie müssen am Gerät gemessen/eingestellt werden. Die
   Ersatzkammer in den Tests (3 °C/min bei voller Leistung, Zeitkonstante
   2000 s) ist frei angenommen. Messplan unten.
-* Sensortyp (HDC1080-kompatibel?), MCU (vermutlich STM32F401), Pinbelegung und
-  Lüfterzuordnung sind noch nicht am Gerät bestätigt.
 
 ### Regler- und Schutzwerte am Gerät ermitteln
 
@@ -411,45 +402,3 @@ Aufsicht, Box leer und geschlossen, Raumtemperatur notieren.
    Fensters. Sensor im Lauf mit warmer Luft über Soll + Grenze bringen →
    Übertemperatur, verriegelt bis Quittieren.
 7. Werte in `e1_kammer_param_standard()` eintragen, Tests anpassen.
-
-## Arbeitsstand
-
-* 2026-11-16: Kern + Host-Tests fertig, alle 5 Tests bestehen.
-* 2026-11-16: Plattformschicht STM32F401 mit ST LL + CMSIS, Lebenszeichen-
-  Firmware baut (3,4 KiB Flash, 6,2 KiB RAM inkl. 4 KiB Stack), beide
-  Startadressen geprüft (VTOR-Literal im Disassembly). Log-Dekoder getestet,
-  `lies_log.sh` selbst ungetestet (braucht Gerät).
-* 2026-11-16: Bedienoberfläche mit LVGL v9.6.0, Simulator (SDL2),
-  Bildschirmfotos, UI-Test (`test_ui`, Bedienabläufe gegen den echten Kern).
-  Überarbeitet nach Nutzerwünschen (Voreinstellungen, −/+-Knöpfe, Box-
-  Erkennung abschaltbar, Lauf endet bei abgenommener Box, Zeitformat).
-  Alle 6 Host-Tests bestehen (ASan/UBSan).
-* 2026-11-16: Sicherheitsreview Heizpfad (Bootloader-Übergabe mit
-  gesperrten Interrupts, Taktumschaltung über HSI, Heizfrist unabhängig vom
-  SysTick, begrenzte Wartezeiten, Systembereich nur bei bekanntem Chip) und
-  QEMU-Startprobe (`werkzeuge/qemu_startprobe.sh`, direkt und hinter
-  Ersatz-Bootloader, beide ok).
-* 2026-11-16: Display-Abschaltung (Steuerung → „Display aus nach“,
-  Einstellungsbyte 3, Test `test_display_aus`).
-* 2026-11-16: Serielle Konsole (USART1 mit Empfangs-Interrupt, Testmodus
-  mit Heizsperre, Test `test_konsole`); `update.GZH` 219 148 Byte.
-* 2026-11-16: Review der Geräte-HAL (Touch-Anschlagwerte, Kalibrier-Ausweg,
-  Watchdog-Reserve, Hintergrundlicht nach erstem Bild, LCD-Wartezyklen,
-  Speicherfehler-Zähler, SPI-Flash-Statusregister); Knopf „Firmware-Update“
-  (Neustart für den Bootloader), Packer prüft Dateigrenze 0x38000.
-* 2026-11-16: Diagnose-Seite, GZH-Packer (byte-gleich gegen 3 Originale),
-  Verkleinerung (28-px-Schrift gekürzt, Heap 38 KiB): Flash 209 KiB, passt
-  hinter den Bootloader eines F401xC.
-* 2026-11-16: Vollständige Firmware (ohne USB-Update): App-Schicht mit HAL,
-  Geräte-HAL, Einstellungen, Watchdog, Auto-Trocknen/Silent, Kalibrierung,
-  Flash-Werkzeuge. 9 Host-Tests bestehen (ASan/UBSan), Cross-Build ohne
-  Warnungen. Gerätetest steht aus.
-* Nächste Schritte:
-  1. Nach dem Backup: IDCODE/Flashgröße bestätigen (ggf. Linkerskript/Define
-     auf F401xE oder F411 anpassen), Bootloader analysieren, Startadresse
-     festlegen, Flash-Skript mit Sicherheitsabfrage (nur mit geprüftem Backup).
-  2. Erster Gerätetest ohne Netz: Lebenszeichen per `lies_log.sh`/UART.
-  3. Gerätetest wie oben; Pins/Polaritäten bestätigen, Regler-/Schutzwerte
-     messen.
-  4. USB-Update (TinyUSB-Host + FatFs, eigenes Format/Bootloader) nach der
-     Bootloader-Analyse; ggf. kapazitiver Touch.

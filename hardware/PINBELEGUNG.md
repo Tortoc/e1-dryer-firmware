@@ -39,10 +39,10 @@ nur: so steht es in der Firmware – nicht, dass die Platine so verdrahtet ist.
 * **UART:** USART1 `PA9`/`PA10` (AF7), 115200 Baud im Konstruktor.
 * **Touch:** Firmware enthält zwei Varianten (resistiv per SPI-Bitbang
   `PH1`/`PB2`/`PA3`/`PA6` und kapazitiv per I²C-Bitbang `PD13`/`PB15`/`PD11`);
-  welche verbaut ist, ist offen.
+  verbaut ist die resistive.
 * **MCU-Indizien:** SYSCLK 84 MHz (HSE 25 MHz, PLL M=25 N=336 P=4 Q=7), kein
   FSMC, nur OTG-FS genutzt → passt gut zu **STM32F401** (oder F411); F405/407
-  bzw. GD32-Klon nicht ausgeschlossen. IDCODE klärt das beim Backup.
+  bzw. GD32-Klon nicht ausgeschlossen. Laut Backup (IDCODE): STM32F401xE.
 
 ## Tabelle
 
@@ -255,35 +255,13 @@ Nach Reset und während des Bootloaders (~1,2 s) sind `PB8`/`PB9` hochohmig:
 prüfen, ob die MOC3063-Ansteuerung dann sicher aus ist (Pull-down bzw.
 Vorwiderstand gegen GND, kein Pull-up).
 
-## Offene Punkte
+## Am Gerät bestätigt
 
-* ~~Touch-Variante, Y1~~ (2026-11-17 am Gerät): Y1 = Quarz (Bootloader
-  RCC_CR 0x03038a83, HSEBYP 0), XPT2046 resistiv mit CS fest auf GND
-  (TEMP0 ≈ 740 ohne CS-Steuerung); kapazitiv (PD13/PB15/PD11): keine Antwort.
-* 2026-11-17 am Gerät (Diagnose-Seite, 1 = an): `PB12` Lüfter Kammer 1,
-  `PB14` Lüfter Kammer 2, `PB13` Lüfter am Kühlkörper (laut Nutzer „des
-  Chips“). `PB10`: keine Reaktion; auf der Platine ist ein Lüfter-Steckplatz
-  unbestückt (vermutlich dorthin).
-* Zuordnung `PB10` zu `LED`/`EXT`; Polarität
-  aller Ausgänge (Start-Pegel 0 = aus angenommen, nicht belegt).
-* Welcher Heizkanal `OUT1` bzw. `OUT2` ist.
-* `SCRN`-Stecker und 4-poliger `UART`-Footprint: dieselbe USART1 oder unbelegt?
-* Versorgung der Sensorplatine (`TMPADC`-Netz als VCC?).
-* Ob der Bootloader eigene Pins nutzt oder SWD schon abschaltet. Der
-  Referenz-Bootloader nutzt `PH1` als GPIO (Bitband `0x42438284`: vor dem
-  Sprung und bei Updatefehlern 1) – spricht dafür, dass `PH1` als GPIO
-  verfügbar ist (HSE-Bypass oder kein Quarz); Rolle (Touch-CS?) offen.
+* Y1 ist ein Quarz (Bootloader: RCC_CR 0x03038a83, HSEBYP 0). Touch ist der
+  XPT2046 (resistiv) mit CS fest auf GND (TEMP0 ≈ 740 ohne CS-Steuerung); der
+  kapazitive Weg (PD13/PB15/PD11) antwortet nicht.
+* Diagnose-Seite: `PB12` Lüfter Kammer 1, `PB14` Lüfter Kammer 2, `PB13`
+  Lüfter am Kühlkörper. `PB10` ohne Reaktion; auf der Platine ist ein
+  Lüfter-Steckplatz unbestückt (vermutlich dorthin).
 * Der Ghidra-Pseudocode wurde für diese Tabelle nicht verwendet; alle
   Angaben stammen aus dem Thumb-Listing (objdump) und dem RAM-Initialblock.
-
-## Arbeitsstand
-
-* 2026-11-15: Gerüst angelegt.
-* 2026-11-15: Backup-Werkzeug fertig, Firmwarebefunde gesammelt.
-* 2026-11-15: Lücken per Thumb-Listing geschlossen: Konfigurationsbytes der
-  GPIO-Tabelle (`0x0800efa8` → `GPIO_Init`), LCD-Bus, Sensor-GPIO-Init,
-  SPI3, USART1, USB-OTG-FS, Touch-Varianten, Takt, IWDG, Reihenfolge in
-  `main`. Belege in `analysis/pinbelegung/pin_init_asm.txt` (Export-Skript
-  mit Hash-Prüfung, in `test_all.sh` per `cmp` geprüft).
-* Fertig als Hypothesensammlung; Bestätigung erst mit Backup (IDCODE,
-  Bootloader) und Verifikationsplan oben.

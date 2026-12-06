@@ -5,8 +5,8 @@ Ersetzt den Chitu-Bootloader in Sektor 0–1 (`0x08000000`–`0x08007FFF`,
 beiden Bootloadern (wichtig für die Erstinstallation per `update.GZH`).
 Nutzerentscheidung 2026-11-18.
 
-Stand: **Phase 1–3 fertig, am Gerät ungetestet** (QEMU-Startprobe ok; USB
-bildet QEMU nicht nach). 26,6 KiB von 32 KiB.
+**Am Gerät nicht erprobt** (QEMU-Startprobe ok; USB bildet QEMU nicht
+nach). 26,6 KiB von 32 KiB.
 
 ## Ablauf beim Start
 
@@ -83,15 +83,3 @@ das auch den Chitu-Bootloader zurückbringt.
 
 Bricht das Schreiben über den ROM-Bootloader ab, einfach wiederholen. Fällt
 beim Installationsprogramm der Strom aus, nur noch über BOOT0 zu retten.
-
-## Phasen
-
-1. ✓ Kennblock + CRC, Grundgerüst (Heizung aus, prüfen, starten,
-   Fehlerbildschirm mit eigener 5×7-Schrift), QEMU-Startprobe
-   (`eigener_bootloader`, `bootloader_ohne_anwendung`,
-   `bootloader_kaputte_anwendung`), Installation per ST-Link und ESP.
-2. ✓ USB-Stick-Update (`usb_stick.c`, `flash_intern.c`, Prüfung der
-   Datei stückweise: `e1_bildpruef_*`, Test `test_kennblock`).
-3. ✓ Installationsprogramm `e1_bootinstaller` (+ `umstieg/update.GZH`),
-   QEMU-Probe `installationsprogramm` (Start und Selbstprüfung; QEMU
-   schreibt den Flash nicht).

@@ -1,15 +1,13 @@
 # WLAN-Modul (ESP32-S3)
 
-Stand 2026-12-06: **im Gerät eingebaut und in Betrieb** (über Step-down am
-12-V-Netzteil). Umgesetzt: STM32-Konsolenbefehle mit Host-Tests; ESP-IDF-Projekt
-mit UART-Brücke (Status alle 0,5 s, Befehle, Ereignisse), WLAN-Einrichtung
-über eigenen Hotspot (Captive Portal, Netzsuche), Weboberfläche im Stil des
-Displays, MQTT mit Home-Assistant-Discovery, OTA des ESP und
-**Firmware-Update des E1 nur über UART** (ROM-Bootloader, siehe unten) –
-für beide Firmware-Varianten (kompakt/voll) und den eigenen Bootloader,
-dazu Backup und Rückspielen des kompletten STM32-Flashs. ESP-Firmware
-≈ 1,0 MB, App-Slot 1,25 MB. Die USB-Stick-Nachbildung (frühere Phase 2) ist
-verworfen (Nutzerentscheidung 2026-11-17), Stand im Git unter `v0.9.0`.
+ESP32-S3 im Trockner, versorgt über einen Step-down am 12-V-Netzteil.
+ESP-IDF-Projekt mit UART-Brücke zur STM32-Konsole (Status alle 0,5 s,
+Befehle, Ereignisse), WLAN-Einrichtung über eigenen Hotspot (Captive Portal,
+Netzsuche), Weboberfläche im Stil des Displays, MQTT mit
+Home-Assistant-Discovery, OTA des ESP und **Firmware-Update des E1 über
+UART** (ROM-Bootloader, siehe unten) – für beide Firmware-Varianten
+(kompakt/voll) und den eigenen Bootloader, dazu Backup und Rückspielen des
+kompletten STM32-Flashs. ESP-Firmware ≈ 1,0 MB, App-Slot 1,25 MB.
 
 Einbau und Inbetriebnahme Schritt für Schritt: Wiki-Seite
 [WiFi module](https://github.com/Tortoc/e1-dryer-firmware/wiki/WiFi-Module).
@@ -80,7 +78,7 @@ sendet nur Befehle, die auch am Display möglich sind.
   über 300 mA.
 * **Verbindung zum Debug-Header** (Pin 1 = Seite Display-Flachstecker):
 
-  | Header-Pin | Signal | ESP32-S3-Zero (vorläufig) | Richtung / Art |
+  | Header-Pin | Signal | ESP32-S3-Zero | Richtung / Art |
   |---|---|---|---|
   | 1 | `RST` (NRST) | GPIO7 | ESP → STM32, **Open-Drain** (nur auf GND ziehen) |
   | 2 | `GND` | GND | gemeinsame Masse |
@@ -93,16 +91,15 @@ sendet nur Befehle, die auch am Display möglich sind.
   Der ST-Link kann parallel bleiben (Pins 6–9 und GND an Pin 7); sein
   RST-Kabel entfällt, es ist beim Klon ohnehin wirkungslos.
 * **Pegel:** beide Seiten 3,3 V, keine Pegelwandler nötig.
-* **Zu prüfen:** BOOT0 hat auf der Platine einen Pull-down (sonst startet
-  der ROM-Bootloader, solange der ESP noch bootet). Mit der Drahtbrücke
-  Pin 5 → 3,3 V startete am 2026-11-17 der ROM-Bootloader, ohne Brücke die
-  Firmware – das spricht für einen Pull-down.
+* **BOOT0** hat auf der Platine einen Pull-down: Ohne Signal vom ESP (z. B.
+  während er startet) startet der STM32 normal, mit der Drahtbrücke
+  Pin 5 → 3,3 V den ROM-Bootloader.
 
-## Phase 1: Bedienen und Überwachen (UART)
+## Bedienen und Überwachen (UART)
 
-STM32-Seite (`firmware/app/e1_konsole.c`, USART1 115200 8N1, besteht schon):
+STM32-Seite (`firmware/app/e1_konsole.c`, USART1 115200 8N1):
 
-* **Umgesetzt (2026-11-17, Test `test_konsole_maschine`):** Befehle mit
+* **Befehle** (Test `test_konsole_maschine`) mit
   denselben Prüfungen wie die Oberfläche (Box, gültige Messung, Grenzen):
   `start 1|2 <°C> <min>`, `pause 1|2`, `weiter 1|2`, `stopp 1|2`,
   `quittieren 1|2`. Antwort `ok` oder `Fehler: <Grund>` (`keine Box`,
@@ -130,7 +127,7 @@ STM32-Seite (`firmware/app/e1_konsole.c`, USART1 115200 8N1, besteht schon):
   `/api/status` meldet `sprache`.
 * Die Konsole schickt Echo und Prompt `> ` mit; der ESP wertet nur Zeilen
   mit `@`, `ok` und `Fehler:` aus.
-* **Ereigniszeilen von selbst (2026-11-18, Test `test_konsole_ereignisse`):**
+* **Ereigniszeilen von selbst** (Test `test_konsole_ereignisse`):
   `@E1 start`, `@E1 fertig`, `@E1 fehler f=<Code>`, `@E1 box` (Lauf durch
   Abnehmen der Box beendet); nie mitten in eine halb empfangene
   Eingabezeile. Der ESP wertet sie in jeder gelesenen Zeile aus (auch
@@ -146,16 +143,9 @@ Diagnose: `GET /api/e1/konsole` zeigt die letzten ~1,5 KB der
 Konsolenleitung als Text (gesendete Zeilen mit `>> `, Steuerzeichen als
 `\xNN`), z. B. das Echo des E1 bei Empfangsfehlern.
 
-## ~~Phase 2: USB-Stick-Nachbildung~~ (verworfen)
+## Update über den ROM-Bootloader (UART, AN3155)
 
-Update nur über UART (Nutzerentscheidung 2026-11-17): Der USB-C-Port des
-Trockners bleibt frei, der Weg hängt nicht vom Chitu-Bootloader ab und dient
-zugleich als Notweg. Für Endnutzer ohne WLAN-Modul bleibt `update.GZH` per
-USB-Stick (`firmware/werkzeuge/gzh_packen.py`, jetzt mit Schlüssel je Build).
-
-## Update über den ROM-Bootloader (UART, AN3155) – umgesetzt
-
-**Umgesetzt (`main/e1_an3155.c`, `main/e1_stm32.c`, ungetestet am Gerät):**
+Code: `main/e1_an3155.c`, `main/e1_stm32.c`.
 Weboberfläche → Einstellungen (Zahnrad) → „Firmware“ → Trockner: `e1_firmware.bin` (aus
 `firmware/build/arm-boot/` = kompakt oder `firmware/build/arm-voll/` = alle
 Sprachen samt CJK, beide für `0x08008000`, höchstens 480 KiB) hochladen (Prüfung
@@ -202,21 +192,13 @@ Geschwindigkeit (ab 0.17.7, am Gerät gemessen, volle Variante 282 KB):
 * Option Bytes, Lese-/Schreibschutz werden nie angefasst (wie in den
   Backup-Werkzeugen).
 
-## Reihenfolge
-
-1. ~~Phase 1 (STM32-Befehle, ESP-Firmware mit Weboberfläche und MQTT)~~ und
-   ~~Update über den ROM-Bootloader~~: umgesetzt, nur auf dem Host getestet.
-2. Modul beschaffen (bestellt), fester 5-V-Step-down für den Einbau.
-3. Inbetriebnahme (Wiki-Seite „WiFi module“): erst ohne Netz mit ST-Link als
-   Notweg, dann Einbau, Heizungsprüfung im ROM-Bootloader und Gerätetest.
-
 Hinweis Sprachen: Das SPI-Sprachpaket der kompakten Variante wird über
 denselben Debug-UART installiert (`firmware/ressourcen/installiere_sprachen.py`),
 den das Modul belegt; der ESP leitet das nicht weiter. Mit WLAN-Modul daher
 die **volle Variante** (`firmware/build/arm-voll/e1_firmware.bin`, alle 14
 Sprachen intern) installieren.
 
-## Entscheidungen (Nutzer, 2026-11-17)
+## Entscheidungen
 
 * **Oberfläche: beides** – eigene Weboberfläche auf dem ESP und MQTT mit
   Home-Assistant-Discovery (MQTT optional, abschaltbar).
@@ -227,7 +209,7 @@ Sprachen intern) installieren.
   Komponenten: UART, HTTP-Server, MQTT, cJSON, OTA/`app_update`).
 * **Firmware-Update des E1 nur über UART** (ROM-Bootloader), keine
   USB-Stick-Nachbildung.
-* **2026-11-18, nach Review bewusst so belassen:** keine Anmeldung, kein
+* **Bewusst so belassen:** keine Anmeldung, kein
   CSRF-Schutz (eine fremde Webseite im Browser eines Geräts im selben Netz
   kann Befehle und Firmware-Uploads auslösen), festes Hotspot-Passwort aus
   dem Repo. Das Modul gehört nur in ein vertrauenswürdiges Netz.

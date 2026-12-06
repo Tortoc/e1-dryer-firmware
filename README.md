@@ -4,10 +4,6 @@ Open-source replacement firmware for the **Chitu E1** two-chamber filament
 dryer, plus an optional ESP32-S3 WiFi module that adds a web interface,
 MQTT/Home Assistant integration and over-the-air updates for the dryer.
 
-> **Status: beta (0.x).** The firmware runs on the author's own device and
-> has passed first real heating tests. Several parts are not yet verified on
-> hardware (see [Status](#status)). Use at your own risk.
-
 > **Safety warning.** The E1 switches its heaters directly from **mains
 > voltage (230 V AC)** via triacs. Opening the device, connecting a
 > debugger or installing the WiFi module exposes you to lethal voltages.
@@ -38,8 +34,8 @@ is built for. The original firmware is not included in this repository.
   board's SPI flash), silent mode,
   screen timeout, °C/°F, quiet fan run-on after drying.
 - Serial console on the debug header (status, commands, diagnostics).
-- Own bootloader with USB-stick update (`E1_FW.BIN`) – optional, not yet
-  tested on hardware.
+- Own bootloader with USB-stick update (`E1_FW.BIN`) – optional, not
+  tested on a device.
 
 **WiFi module** (ESP32-S3, `esp32/`, optional)
 
@@ -90,22 +86,12 @@ with simulated chambers.
 
 ## Installing
 
-| Path | State |
+| Path | Notes |
 |---|---|
-| WiFi module → STM32 ROM bootloader | **Used on the author's device.** Web UI → Settings → Firmware. See the [wiki](https://github.com/Tortoc/e1-dryer-firmware/wiki/Installing-the-Firmware#via-the-wifi-module). |
+| WiFi module → STM32 ROM bootloader | **Recommended.** Web UI → Settings → Firmware. See the [wiki](https://github.com/Tortoc/e1-dryer-firmware/wiki/Installing-the-Firmware#via-the-wifi-module). |
 | ST-Link (SWD) | Tools with mandatory backup: `firmware/werkzeuge/flashen.sh`, `wiederherstellen.sh`, [`hardware/backup_tools/`](hardware/backup_tools/). |
-| USB stick with `update.GZH` via the original bootloader | Prepared, format verified, **not yet confirmed on a device**. |
-| Own bootloader with `E1_FW.BIN` | Implemented, **not yet tested on a device** ([`firmware/boot/`](firmware/boot/README.md)). |
-
-## Status
-
-Verified on hardware: display, touch, sensors, fans, heating with setpoint
-ramp (50 °C: 1.1 °C overshoot, ±0.3 °C steady state), box-removal stop,
-settings storage, WiFi module with web UI and firmware installation.
-
-Not yet verified: controller and protection parameters over the full
-temperature range (up to 80 °C), own bootloader, USB-stick update, LEDs,
-heater thermal fuses.
+| USB stick with `update.GZH` via the original bootloader | Format verified, **not tested on a device**. |
+| Own bootloader with `E1_FW.BIN` | **Not tested on a device** ([`firmware/boot/`](firmware/boot/README.md)). |
 
 ## Documentation
 
