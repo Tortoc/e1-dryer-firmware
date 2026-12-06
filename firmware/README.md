@@ -39,7 +39,6 @@ der Originalfirmware abgeleitet und am Gerät teilweise bestätigt
 | `werkzeuge/flashen.sh`, `wiederherstellen.sh` | Flashen nur mit geprüftem Backup; Original zurückspielen |
 | `werkzeuge/qemu_startprobe.sh` | Startprobe in QEMU (`netduinoplus2`): direkt und hinter einem Ersatz-Bootloader mit `CPSID i`; prüft Start, Hauptschleife und Konsole (braucht `qemu-system-arm`, läuft in `test.sh` mit, falls vorhanden) |
 | `werkzeuge/veroeffentlichung_pruefen.py` | Vor einer Veröffentlichung: SPDX-Köpfe, Originaldateien, Verdacht auf Chitu-Ableitungen, Herkunft von Bildern (läuft in `test.sh` mit) |
-| `werkzeuge/oeffentlich_exportieren.sh` | Öffentliches Repo `e1-dryer-firmware` aus HEAD erzeugen (ohne private Ordner, ein Commit mit Tag, pusht nichts); `--test` führt die Tests im Export aus |
 | `boot/` | Eigener Bootloader (ersetzt den Chitu-Bootloader, `boot/README.md`) |
 | `werkzeuge/kennblock.py` | Kennblock (Länge, CRC) nach dem Bauen setzen bzw. prüfen |
 | `werkzeuge/gzh_packen.py` | Eigene Firmware ins Chitu-Updateformat `update.GZH` verpacken (für den USB-Stick-Weg über den Original-Bootloader) |

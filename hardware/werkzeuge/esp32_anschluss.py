@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Anschlussbilder für das WLAN-Modul (Waveshare ESP32-S3-Zero) am Debug-Header.
 
-Erzeugt zwei Grafiken zu esp32/INBETRIEBNAHME.md:
+Erzeugt zwei Grafiken zum Einbau (Wiki-Seite „WiFi module“):
   hardware/esp32_anschluss_teil_a.png  Teil A: ohne Netz, ESP per USB-C,
                                        STM32 per ST-Link (3,3 V)
   hardware/esp32_anschluss_teil_b.png  Teil B: Einbau, ESP über 5-V-Step-down

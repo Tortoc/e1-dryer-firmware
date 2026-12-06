@@ -43,7 +43,7 @@ typedef struct {
 } voreinstellung_t;
 
 /* Richtwerte, abgeglichen mit Hersteller- und Fachangaben (Prusa u. a.,
- * 2026-11-18, FORTSCHRITT.md), max. 80 °C wie das Gerät. Materialien mit
+ * 2026-11-18), max. 80 °C wie das Gerät. Materialien mit
  * gleichen Werten in einer Zeile (Nutzerwunsch). TPU braucht wärmer als
  * PLA (≈ 60 °C) und steht deshalb bei PETG; PA/PC eigentlich 85–90 °C,
  * bei 80 °C dafür länger. */

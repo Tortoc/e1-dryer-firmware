@@ -1,7 +1,6 @@
 # Hardware-Inventur Chitu E1
 
-Ziel: Grundlage für eine eigene, quelloffene Firmware (siehe `../FORTSCHRITT.md`,
-Abschnitt „Neues Ziel und Hardwareplan“). Alle Angaben unten stammen aus Fotos
+Ziel: Grundlage für eine eigene, quelloffene Firmware. Alle Angaben unten stammen aus Fotos
 und sind **Sichtbefunde/Hypothesen**, keine Messungen, solange nichts anderes
 vermerkt ist.
 

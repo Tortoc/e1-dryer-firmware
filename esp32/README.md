@@ -11,11 +11,10 @@ dazu Backup und Rückspielen des kompletten STM32-Flashs. ESP-Firmware
 ≈ 1,0 MB, App-Slot 1,25 MB. Die USB-Stick-Nachbildung (frühere Phase 2) ist
 verworfen (Nutzerentscheidung 2026-11-17), Stand im Git unter `v0.9.0`.
 
-Einbau und Inbetriebnahme: `INBETRIEBNAHME.md`.
+Einbau und Inbetriebnahme Schritt für Schritt: Wiki-Seite
+[WiFi module](https://github.com/Tortoc/e1-dryer-firmware/wiki/WiFi-Module).
 
 ## Bauen und Flashen
-
-Inbetriebnahme Schritt für Schritt: `INBETRIEBNAHME.md`.
 
 * `sh esp32/test.sh`: Host-Test des Protokolls (`test/test_protokoll.c`) und
   Build mit ESP-IDF 5.5 (`~/esp/esp-idf` oder `IDF_PATH`), Ausgabe in
@@ -208,7 +207,7 @@ Geschwindigkeit (ab 0.17.7, am Gerät gemessen, volle Variante 282 KB):
 1. ~~Phase 1 (STM32-Befehle, ESP-Firmware mit Weboberfläche und MQTT)~~ und
    ~~Update über den ROM-Bootloader~~: umgesetzt, nur auf dem Host getestet.
 2. Modul beschaffen (bestellt), fester 5-V-Step-down für den Einbau.
-3. Inbetriebnahme nach `INBETRIEBNAHME.md`: erst ohne Netz mit ST-Link als
+3. Inbetriebnahme (Wiki-Seite „WiFi module“): erst ohne Netz mit ST-Link als
    Notweg, dann Einbau, Heizungsprüfung im ROM-Bootloader und Gerätetest.
 
 Hinweis Sprachen: Das SPI-Sprachpaket der kompakten Variante wird über

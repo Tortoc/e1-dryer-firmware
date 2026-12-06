@@ -58,8 +58,8 @@ is built for. The original firmware is not included in this repository.
   Other board revisions are untested.
 - For installing: either the WiFi module (Waveshare ESP32-S3-Zero plus a
   12 V → 5 V step-down converter) or an ST-Link debugger. Wiring, photos and
-  pin assignments are in [`hardware/`](hardware/) and
-  [`esp32/INBETRIEBNAHME.md`](esp32/INBETRIEBNAHME.md).
+  pin assignments are in the [wiki](https://github.com/Tortoc/e1-dryer-firmware/wiki/WiFi-Module) and in
+  [`hardware/`](hardware/).
 
 **Make a full flash backup before installing anything** – it is the only way
 back to the original firmware. Both the ST-Link tools and the WiFi module
@@ -92,7 +92,7 @@ with simulated chambers.
 
 | Path | State |
 |---|---|
-| WiFi module → STM32 ROM bootloader | **Used on the author's device.** Web UI → Settings → Firmware. See [`esp32/INBETRIEBNAHME.md`](esp32/INBETRIEBNAHME.md). |
+| WiFi module → STM32 ROM bootloader | **Used on the author's device.** Web UI → Settings → Firmware. See the [wiki](https://github.com/Tortoc/e1-dryer-firmware/wiki/Installing-the-Firmware#via-the-wifi-module). |
 | ST-Link (SWD) | Tools with mandatory backup: `firmware/werkzeuge/flashen.sh`, `wiederherstellen.sh`, [`hardware/backup_tools/`](hardware/backup_tools/). |
 | USB stick with `update.GZH` via the original bootloader | Prepared, format verified, **not yet confirmed on a device**. |
 | Own bootloader with `E1_FW.BIN` | Implemented, **not yet tested on a device** ([`firmware/boot/`](firmware/boot/README.md)). |
@@ -105,7 +105,7 @@ settings storage, WiFi module with web UI and firmware installation.
 
 Not yet verified: controller and protection parameters over the full
 temperature range (up to 80 °C), own bootloader, USB-stick update, LEDs,
-heater thermal fuses. Open tasks are tracked in [`STATUS.md`](STATUS.md).
+heater thermal fuses.
 
 ## Documentation
 
@@ -120,13 +120,12 @@ The detailed developer documentation in the repository is written in
 |---|---|
 | [`firmware/README.md`](firmware/README.md) | Firmware architecture, build variants, console commands, test procedure on the device |
 | [`firmware/boot/README.md`](firmware/boot/README.md) | Own bootloader |
-| [`esp32/README.md`](esp32/README.md), [`esp32/INBETRIEBNAHME.md`](esp32/INBETRIEBNAHME.md) | WiFi module: protocol, web API, MQTT, step-by-step installation |
+| [`esp32/README.md`](esp32/README.md) | WiFi module: protocol, web API, MQTT, ROM-bootloader update |
 | [`hardware/README.md`](hardware/README.md), [`hardware/PINBELEGUNG.md`](hardware/PINBELEGUNG.md) | Hardware inventory, photos, pin assignment |
-| [`STATUS.md`](STATUS.md), [`FORTSCHRITT.md`](FORTSCHRITT.md) | Project status, decisions and full work log |
 
 The firmware was written from scratch. The behaviour of the original
 firmware was studied only as a specification; that analysis is not part
-of this repository, so some references to `analysis/` in the work log point
+of this repository, so references to `analysis/` in the documentation point
 to material that is not published.
 
 ## Contributing
