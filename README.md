@@ -4,6 +4,8 @@ Open-source replacement firmware for the **Chitu E1** two-chamber filament
 dryer, plus an optional ESP32-S3 WiFi module that adds a web interface,
 MQTT/Home Assistant integration and over-the-air updates for the dryer.
 
+![Main screen on the dryer's display: box 1 drying at 60 °C, box 2 ready](firmware/ui/bilder/en_start_trocknet.png)
+
 > **Safety warning.** The E1 switches its heaters directly from **mains
 > voltage (230 V AC)** via triacs. Opening the device, connecting a
 > debugger or installing the WiFi module exposes you to lethal voltages.
