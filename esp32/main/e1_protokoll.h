@@ -17,6 +17,9 @@
 /* Grenzen wie in der E1-Firmware (firmware/core/include/e1/kammer.h) */
 #define E1_SOLL_MIN_GRAD 35
 #define E1_SOLL_MAX_GRAD 80
+/* dieselben Grenzen in °F (Start in °F ab Firmware 0.21.0) */
+#define E1_SOLL_MIN_GRAD_F 95
+#define E1_SOLL_MAX_GRAD_F 176
 #define E1_DAUER_MAX_MIN (99 * 60 + 59)
 
 typedef struct {
@@ -49,10 +52,11 @@ bool e1_protokoll_ereignis(const char *zeile, unsigned *box, char art[E1_EREIGNI
                            int *fehler);
 
 /* Gerätezeile vor den Statuszeilen:
- * "@G sp=de si=0 be=1 da=0 fa=0 v1=5000,360 v2=5000,360"
+ * "@G sp=de si=0 be=1 da=0 fa=0 ts=5 zs=30 v1=5000,360 v2=5000,360"
  * Display-Sprache (ISO 639-1), Einstellungen der Seite System (Silent,
- * Box-Erkennung, Display aus in min, Fahrenheit) und Vorgaben je Box
- * (Soll in 1/100 °C, Dauer in min). Firmware vor 0.20.0 sendet nur sp. */
+ * Box-Erkennung, Display aus in min, Fahrenheit, Temperaturschritt in °C,
+ * Zeitschritt in min) und Vorgaben je Box (Soll in 1/100 °C, Dauer in
+ * min). Firmware vor 0.20.0 sendet nur sp, vor 0.21.0 kein ts/zs. */
 typedef struct {
   char sprache[3];
   bool einst;               /* si, be, da, fa gelesen */
@@ -60,6 +64,8 @@ typedef struct {
   bool box_erkennung;
   uint8_t display_aus_min;  /* 0 = nie */
   bool fahrenheit;
+  uint8_t temp_schritt;     /* 1 oder 5 (°C); 0 = nicht gemeldet */
+  uint8_t zeit_schritt;     /* 10 oder 30 (min); 0 = nicht gemeldet */
   bool vorgabe;             /* v1, v2 gelesen */
   int32_t vorgabe_soll_c100[E1_BOXEN];
   uint32_t vorgabe_min[E1_BOXEN];
@@ -81,14 +87,21 @@ typedef enum { E1_ANTWORT_KEINE = 0, E1_ANTWORT_OK, E1_ANTWORT_FEHLER } e1_antwo
 e1_antwort_t e1_protokoll_antwort(const char *zeile, char *grund, size_t n);
 
 /* Baut einen erlaubten Befehl (start/pause/weiter/stopp/quittieren) für
- * box 1|2. temp/min nur bei start. Liefert die Länge (ohne '\n') oder 0 bei
- * ungültigen Werten. Nur diese Befehle gelangen vom Netz zur Konsole. */
+ * box 1|2. temp/min nur bei start; temp in ganzen °C oder mit fahrenheit in
+ * ganzen °F ("start 1 110f 240", ab Firmware 0.21.0). Liefert die Länge
+ * (ohne '\n') oder 0 bei ungültigen Werten. Nur diese Befehle gelangen vom
+ * Netz zur Konsole. */
 size_t e1_protokoll_befehl(char *puf, size_t n, const char *befehl, unsigned box, int temp,
-                           int min);
+                           int min, bool fahrenheit);
+/* Adresse fürs Display des Trockners (ab Firmware 0.21.0): "wlan <ip>",
+ * im Hotspot "wlan hotspot <ip>", ohne Adresse (ip leer/NULL) "wlan -".
+ * 0 bei zu langer Adresse. */
+size_t e1_protokoll_wlan_befehl(char *puf, size_t n, const char *ip, bool hotspot);
 /* "sprache <kürzel>"; 0 bei ungültigem Kürzel. */
 size_t e1_protokoll_sprache_befehl(char *puf, size_t n, const char *kuerzel);
-/* "einstellung <name> <wert>" für silent|box (0|1), display (0|1|5|10|30)
- * und einheit (c|f); 0 bei unbekanntem Namen oder ungültigem Wert. */
+/* "einstellung <name> <wert>" für silent|box (0|1), display (0|1|5|10|30),
+ * einheit (c|f), tempschritt (1|5) und zeitschritt (10|30); 0 bei
+ * unbekanntem Namen oder ungültigem Wert. */
 size_t e1_protokoll_einstellung_befehl(char *puf, size_t n, const char *name, const char *wert);
 
 #endif

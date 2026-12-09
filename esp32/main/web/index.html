@@ -57,7 +57,9 @@
   .vorgabe select { width: 100%; }
   .stepper { display: flex; align-items: center; gap: 6px; }
   .stepper button { width: 44px; padding: 0; }
-  .stepper span { min-width: 5.2em; text-align: center; font-size: 18px; }
+  .stepper span { min-width: 5.2em; text-align: center; font-size: 18px; cursor: text; }
+  .stepper input { width: 5.2em; padding: 6px; text-align: center; font-size: 18px; }
+  .stepper input.ungueltig { color: var(--rot); border-color: var(--rot); }
   .versteckt { display: none !important; }
   h3 { margin: 0; font-size: 16px; font-weight: 500; }
   label { display: grid; gap: 4px; color: var(--gedaempft); font-size: 13px; }
@@ -211,6 +213,23 @@
     <h3 data-t="system">System</h3>
     <p class="klein versteckt" id="sys_hinweis"></p>
     <div id="system">
+      <div class="einst" data-name="einheit">
+        <div data-t="einheit">Temperatureinheit</div>
+        <div class="wahl"><button data-wert="c">°C</button><button data-wert="f">°F</button></div>
+      </div>
+      <div class="einst" data-name="tempschritt">
+        <div><div data-t="temp_schritt">Temperaturschritt</div><div class="klein" data-t="temp_schritt_text"></div></div>
+        <div class="wahl"><button data-wert="1">1 °C</button><button data-wert="5">5 °C</button></div>
+      </div>
+      <div class="einst" data-name="zeitschritt">
+        <div><div data-t="zeit_schritt">Zeitschritt</div><div class="klein" data-t="zeit_schritt_text"></div></div>
+        <div class="wahl"><button data-wert="10">10 min</button><button data-wert="30">30 min</button></div>
+      </div>
+      <div class="einst" data-name="display">
+        <div data-t="display_aus">Display aus nach</div>
+        <div class="wahl"><button data-wert="0" data-t="nie">Nie</button><button data-wert="1">1 min</button><button
+          data-wert="5">5 min</button><button data-wert="10">10 min</button><button data-wert="30">30 min</button></div>
+      </div>
       <div class="einst" data-name="silent">
         <div><div data-t="silent">Silent-Modus</div><div class="klein" data-t="silent_text"></div></div>
         <div class="wahl"><button data-wert="1" data-t="ein">Ein</button><button data-wert="0" data-t="aus">Aus</button></div>
@@ -218,15 +237,6 @@
       <div class="einst" data-name="box">
         <div><div data-t="box_erkennung">Box-Erkennung</div><div class="klein" data-t="box_erkennung_text"></div></div>
         <div class="wahl"><button data-wert="1" data-t="ein">Ein</button><button data-wert="0" data-t="aus">Aus</button></div>
-      </div>
-      <div class="einst" data-name="display">
-        <div data-t="display_aus">Display aus nach</div>
-        <div class="wahl"><button data-wert="0" data-t="nie">Nie</button><button data-wert="1">1 min</button><button
-          data-wert="5">5 min</button><button data-wert="10">10 min</button><button data-wert="30">30 min</button></div>
-      </div>
-      <div class="einst" data-name="einheit">
-        <div data-t="einheit">Temperatureinheit</div>
-        <div class="wahl"><button data-wert="c">°C</button><button data-wert="f">°F</button></div>
       </div>
     </div>
   </section>
@@ -309,16 +319,16 @@
         <svg viewBox="0 0 20 28" aria-hidden="true"><path fill="#3B82F6" d="M10 0C10 0 0 12 0 18a10 10 0 0 0 20 0C20 12 10 0 10 0z"/></svg>
         <div><span class="rf">--</span><div class="klein" data-t="feuchte">Feuchte</div></div>
       </div>
-      <div><div class="klein" data-t="restzeit">Restzeit</div><div class="rest"><span class="z h">--</span>:<span class="z m">--</span></div></div>
+      <div><div class="klein" data-t="restzeit">Restzeit</div><div class="rest"><span class="z h">--</span>:<span class="z m">--</span>:<span class="z s">--</span></div></div>
     </div>
     <div class="klein info"></div>
     <div class="vorgabe">
       <span class="klein" data-t="preset">Voreinstellung</span>
       <select class="preset"></select>
       <span class="klein" data-t="solltemperatur">Solltemperatur</span>
-      <div class="stepper"><button data-schritt="soll-5">−</button><span class="v_soll"></span><button data-schritt="soll+5">+</button></div>
+      <div class="stepper"><button data-schritt="soll-1">−</button><span class="v_soll"></span><button data-schritt="soll+1">+</button></div>
       <span class="klein" data-t="dauer">Dauer</span>
-      <div class="stepper"><button data-schritt="dauer-30">−</button><span class="v_dauer"></span><button data-schritt="dauer+30">+</button></div>
+      <div class="stepper"><button data-schritt="dauer-1">−</button><span class="v_dauer"></span><button data-schritt="dauer+1">+</button></div>
     </div>
     <div class="knoepfe">
       <button class="primaer" data-befehl="start" data-t="start">Start</button>
@@ -371,7 +381,7 @@
 "feuchte": ["Feuchte","Humidity","Humidité","Humedad","Umidità","Humidade","Nem","Vlhkost","Wilgotność","Вологість","Υγρασία","湿度","湿度","습도"],
 "restzeit": ["Restzeit","Remaining","Temps restant","Tiempo restante","Tempo rimasto","Tempo restante","Kalan süre","Zbývá","Pozostało","Залишилось","Απομένει","剩余时间","残り時間","남은 시간"],
 "preset": ["Voreinstellung","Preset","Préréglage","Preajuste","Preimpostazione","Predefinição","Hazır ayar","Předvolba","Profil","Профіль","Προεπιλογή","预设","プリセット","프리셋"],
-"eigene": ["Eigene Werte","Custom","Personnalisé","Personalizado","Personalizzato","Personalizado","Özel","Vlastní","Własne","Власні","Προσαρμογή","自定义","カスタム","사용자 지정"],
+"eigene": ["Benutzerdefiniert","Custom","Personnalisé","Personalizado","Personalizzato","Personalizado","Özel","Vlastní","Własne","Власні","Προσαρμοσμένο","自定义","カスタム","사용자 지정"],
 "solltemperatur": ["Solltemperatur","Target temperature","Température cible","Temperatura objetivo","Temperatura obiettivo","Temperatura alvo","Hedef sıcaklık","Cílová teplota","Temperatura docelowa","Цільова температура","Θερμοκρασία στόχος","目标温度","目標温度","목표 온도"],
 "dauer": ["Dauer","Duration","Durée","Duración","Durata","Duração","Süre","Doba","Czas","Тривалість","Διάρκεια","时长","時間","시간"],
 "start": ["Start","Start","Démarrer","Iniciar","Avvia","Iniciar","Başlat","Spustit","Start","Почати","Έναρξη","开始","開始","시작"],
@@ -446,6 +456,10 @@
 "box_erkennung_text": ["Aus: Start auch ohne erkannte Box","Off: start even without a detected box","Désactivé : démarrage même sans boîte détectée","Desactivado: iniciar también sin caja detectada","Disattivo: avvio anche senza box rilevato","Desligado: iniciar mesmo sem caixa detetada","Kapalı: kutu algılanmasa da başlat","Vypnuto: spustit i bez rozpoznaného boxu","Wyłączony: start także bez wykrytego pojemnika","Вимк.: запуск навіть без виявленого боксу","Ανενεργό: έναρξη και χωρίς ανιχνευμένη θήκη","关闭：未检测到料盒时也可启动","オフ：ボックスが検出されなくても開始","꺼짐: 박스가 감지되지 않아도 시작"],
 "display_aus": ["Display aus nach","Screen off after","Écran éteint après","Apagar pantalla tras","Spegni schermo dopo","Desligar ecrã após","Ekranı kapatma süresi","Vypnout displej po","Wyłącz ekran po","Вимкнути екран через","Απενεργοποίηση οθόνης μετά από","息屏时间","画面オフまでの時間","화면 꺼짐 시간"],
 "einheit": ["Temperatureinheit","Temperature unit","Unité de température","Unidad de temperatura","Unità di temperatura","Unidade de temperatura","Sıcaklık birimi","Jednotka teploty","Jednostka temperatury","Одиниця температури","Μονάδα θερμοκρασίας","温度单位","温度単位","온도 단위"],
+"temp_schritt": ["Temperaturschritt","Temperature step","Pas de température","Paso de temperatura","Passo temperatura","Passo de temperatura","Sıcaklık adımı","Krok teploty","Krok temperatury","Крок температури","Βήμα θερμοκρασίας","温度步长","温度ステップ","온도 단계"],
+"temp_schritt_text": ["Für die Solltemperatur, am Gerät und hier","For the target temperature, on the device and here","Pour la température cible, sur l'appareil et ici","Para la temperatura objetivo, en el aparato y aquí","Per la temperatura obiettivo, sul dispositivo e qui","Para a temperatura alvo, no aparelho e aqui","Hedef sıcaklık için, cihazda ve burada","Pro cílovou teplotu, na zařízení i zde","Dla temperatury docelowej, na urządzeniu i tutaj","Для цільової температури, на пристрої та тут","Για τη θερμοκρασία στόχου, στη συσκευή και εδώ","用于目标温度，设备和此页面均适用","目標温度に適用（本体とこのページ）","목표 온도에 적용 (기기와 이 페이지)"],
+"zeit_schritt": ["Zeitschritt","Time step","Pas de temps","Paso de tiempo","Passo tempo","Passo de tempo","Süre adımı","Krok času","Krok czasu","Крок часу","Βήμα χρόνου","时间步长","時間ステップ","시간 단계"],
+"zeit_schritt_text": ["Für die Dauer, am Gerät und hier","For the duration, on the device and here","Pour la durée, sur l'appareil et ici","Para la duración, en el aparato y aquí","Per la durata, sul dispositivo e qui","Para a duração, no aparelho e aqui","Süre için, cihazda ve burada","Pro dobu trvání, na zařízení i zde","Dla czasu trwania, na urządzeniu i tutaj","Для тривалості, на пристрої та тут","Για τη διάρκεια, στη συσκευή και εδώ","用于时长，设备和此页面均适用","時間に適用（本体とこのページ）","시간에 적용 (기기와 이 페이지)"],
 "nie": ["Nie","Never","Jamais","Nunca","Mai","Nunca","Asla","Nikdy","Nigdy","Ніколи","Ποτέ","从不","なし","안 함"],
 "ein": ["Ein","On","Activé","Activado","Attivo","Ligado","Açık","Zapnuto","Włączony","Увімк.","Ενεργό","开","オン","켜짐"],
 "aus": ["Aus","Off","Désactivé","Desactivado","Disattivo","Desligado","Kapalı","Vypnuto","Wyłączony","Вимк.","Ανενεργό","关","オフ","꺼짐"],
@@ -477,6 +491,9 @@ let geraetSprache = null;   // zuletzt vom Trockner gemeldet
 let sprachSperreBis = 0;    // nach eigener Auswahl kurz keine Meldung übernehmen
 let geraetSprachen = null;  // Kürzel, die der Trockner anbietet (null = unbekannt)
 let fahrenheit = false;     // Temperatureinheit des Trockners
+let tempSchritt = 5;        // Temperaturschritt vom Trockner: 1 = fein (1 °C / 5 °F), 5 = grob (5 °C / 10 °F)
+let startInF = false;       // Trockner nimmt den Start in °F an (ab 0.21.0, meldet dann temp_schritt)
+let zeitSchritt = 30;       // Schritt der Dauer in min (vom Trockner, sonst 30)
 let einstSperreBis = 0;     // nach eigener Änderung kurz keine Meldung übernehmen
 const geraetVorgabe = [null, null]; // zuletzt vom Trockner gemeldete Vorgabe je Box
 
@@ -594,7 +611,7 @@ function vorgabeZeigen(i) {
   const k = karten[i], v = vorgabe[i], [h, m] = hm(v.dauer);
   k.querySelector(".v_soll").textContent = gradGanz(v.soll);
   k.querySelector(".v_dauer").textContent = h + ":" + m + " h";
-  // Passt die Vorgabe zu einem Preset, steht es in der Auswahl, sonst „Eigene Werte“
+  // Passt die Vorgabe zu einem Preset, steht es in der Auswahl, sonst „Benutzerdefiniert“
   const p = PRESETS.findIndex((p) => p.soll === v.soll && p.dauer === v.dauer);
   k.querySelector(".preset").value = p < 0 ? "" : String(p);
 }
@@ -604,10 +621,23 @@ function boxBauen(i) {
   k.querySelectorAll("[data-schritt]").forEach((b) => b.onclick = () => {
     const [, feld, d] = b.dataset.schritt.match(/(soll|dauer)([+-]\d+)/);
     const v = vorgabe[i];
-    v[feld] = feld === "soll" ? Math.min(80, Math.max(35, v.soll + +d)) // wie die Firmware
-                              : Math.min(5999, Math.max(30, v.dauer + +d));
+    if (feld === "soll" && fahrenheit) { // wie die Firmware: in °F im Raster von 5 oder 10 °F
+      const s = tempSchritt === 1 ? 5 : 10;
+      const f = Math.round(inEinheit(v.soll));
+      const n = +d > 0 ? Math.floor(f / s) * s + s : Math.ceil(f / s) * s - s;
+      v.soll = (Math.min(176, Math.max(95, n)) - 32) * 5 / 9; // °C, nicht gerundet
+    } else if (feld === "soll") { // wie die Firmware: Schritt im Raster, 47 → 50 bzw. 45
+      const s = tempSchritt;
+      const n = +d > 0 ? Math.floor(v.soll / s) * s + s : Math.ceil(v.soll / s) * s - s;
+      v.soll = Math.min(80, Math.max(35, n));
+    } else { // Dauer im Raster des Zeitschritts, mindestens ein Schritt
+      const s = zeitSchritt;
+      const n = +d > 0 ? Math.floor(v.dauer / s) * s + s : Math.ceil(v.dauer / s) * s - s;
+      v.dauer = Math.min(Math.floor(5999 / s) * s, Math.max(s, n));
+    }
     vorgabeZeigen(i);
   });
+  ["soll", "dauer"].forEach((feld) => k.querySelector(".v_" + feld).onclick = () => eingeben(i, feld));
   const auswahl = k.querySelector(".preset");
   auswahl.add(new Option(t("eigene"), ""));
   PRESETS.forEach((p, n) => auswahl.add(new Option(p.name, String(n))));
@@ -624,9 +654,61 @@ function boxBauen(i) {
   vorgabeZeigen(i);
 }
 
+// Wert antippen: direkt eintippen wie mit dem Tastenfeld am Display. Der alte
+// Wert ist markiert und wird von der Eingabe ersetzt; außerhalb des Bereichs
+// rot. Enter oder Verlassen übernimmt nur einen gültigen Wert, Esc verwirft.
+// Temperatur in ganzen Grad der Anzeige-Einheit (35–80 °C bzw. 95–176 °F),
+// Dauer als h:mm oder ganze Stunden (0:01–99:59), ohne Schrittraster.
+function eingabeLesen(feld, s) {
+  s = s.trim();
+  if (feld === "soll") {
+    if (!/^\d{1,3}$/.test(s)) return null;
+    const n = +s, [lo, hi] = fahrenheit ? [95, 176] : [35, 80];
+    if (n < lo || n > hi) return null;
+    return fahrenheit ? (n - 32) * 5 / 9 : n;
+  }
+  const m = s.match(/^(\d{1,2})(?::([0-5]\d))?$/);
+  if (!m) return null;
+  const min = +m[1] * 60 + (m[2] ? +m[2] : 0);
+  return min >= 1 && min <= 5999 ? min : null;
+}
+
+function eingeben(i, feld) {
+  const k = karten[i], wert = k.querySelector(".v_" + feld), v = vorgabe[i];
+  if (wert.hidden) return;
+  const f = document.createElement("input");
+  f.inputMode = feld === "soll" ? "numeric" : "text";
+  f.title = feld === "soll" ? (fahrenheit ? "95–176 °F" : "35–80 °C") : "0:01–99:59";
+  f.value = feld === "soll" ? String(Math.round(inEinheit(v.soll)))
+                            : Math.floor(v.dauer / 60) + ":" + String(v.dauer % 60).padStart(2, "0");
+  let fertig = false;
+  const ende = (uebernehmen) => {
+    if (fertig) return;
+    fertig = true;
+    const n = uebernehmen ? eingabeLesen(feld, f.value) : null;
+    if (n !== null) v[feld] = n;
+    f.remove();
+    wert.hidden = false;
+    vorgabeZeigen(i);
+  };
+  f.oninput = () => f.classList.toggle("ungueltig", eingabeLesen(feld, f.value) === null);
+  f.onkeydown = (e) => { if (e.key === "Enter") ende(true); else if (e.key === "Escape") ende(false); };
+  f.onblur = () => ende(true);
+  wert.hidden = true;
+  wert.after(f);
+  f.focus();
+  f.select();
+}
+
 async function befehl(i, b) {
   const d = { befehl: b, box: i + 1 };
-  if (b === "start") { d.temp = vorgabe[i].soll; d.min = vorgabe[i].dauer; }
+  if (b === "start") {
+    // Bei Anzeige in °F ganze °F wie am Display (ältere Firmware: nur ganze °C)
+    const v = vorgabe[i];
+    if (fahrenheit && startInF) { d.temp = Math.round(inEinheit(v.soll)); d.einheit = "f"; }
+    else d.temp = Math.round(v.soll);
+    d.min = v.dauer;
+  }
   try {
     const a = await api("/api/befehl", d);
     meldung(a.ok ? "" : t("box") + " " + (i + 1) + ": " + a.fehler, !a.ok);
@@ -647,9 +729,12 @@ function boxZeigen(i, b, verbunden) {
   k.querySelector(".wert").textContent = grad(b.ist);
   k.querySelector(".soll b").textContent = b.soll ? gradGanz(b.soll) : "--";
   k.querySelector(".rf").textContent = b.rf === null ? "--" : b.rf.toFixed(0) + " %";
-  const [h, m] = hm(b.rest_min);
-  k.querySelector(".h").textContent = b.rest_min ? h : "--";
-  k.querySelector(".m").textContent = b.rest_min ? m : "--";
+  // Sekundengenau wie am Display (rest_s ab 0.21.0, sonst ganze Minuten)
+  const rest = b.rest_s !== undefined ? b.rest_s : b.rest_min * 60;
+  const [h, m] = hm(Math.floor(rest / 60));
+  k.querySelector(".h").textContent = rest ? h : "--";
+  k.querySelector(".m").textContent = rest ? m : "--";
+  k.querySelector(".s").textContent = rest ? String(rest % 60).padStart(2, "0") : "--";
   const info = [];
   if (verbunden && !b.box && !fehlt) info.push(t("box_fehlt"));
   if (b.fehler) info.push(FEHLER[b.fehler] ? t(FEHLER[b.fehler]) : t("fehler") + " " + b.fehler);
@@ -754,11 +839,17 @@ function geraetZeigen(g, verbunden) {
   h.textContent = !verbunden ? t("sys_offline") : !g ? t("sys_alt") : "";
   h.classList.toggle("versteckt", !h.textContent);
   const werte = g ? { silent: g.silent ? "1" : "0", box: g.box_erkennung ? "1" : "0",
-                      display: String(g.display_aus), einheit: g.fahrenheit ? "f" : "c" } : {};
+                      display: String(g.display_aus), einheit: g.fahrenheit ? "f" : "c",
+                      tempschritt: g.temp_schritt ? String(g.temp_schritt) : undefined,
+                      zeitschritt: g.zeit_schritt ? String(g.zeit_schritt) : undefined } : {};
+  // Temperaturschritt fein/grob in der Anzeige-Einheit: 1/5 °C bzw. 5/10 °F
+  const ts = document.querySelectorAll('#system [data-name="tempschritt"] button');
+  ts[0].textContent = fahrenheit ? "5 °F" : "1 °C";
+  ts[1].textContent = fahrenheit ? "10 °F" : "5 °C";
   const gesperrt = Date.now() < einstSperreBis;
   document.querySelectorAll("#system .einst").forEach((z) =>
     z.querySelectorAll("button").forEach((b) => {
-      b.disabled = !g;
+      b.disabled = werte[z.dataset.name] === undefined; // auch: Firmware ohne diese Einstellung
       if (!gesperrt) b.classList.toggle("aktiv", b.dataset.wert === werte[z.dataset.name]);
     }));
 }
@@ -782,8 +873,8 @@ function vorgabeUebernehmen(v) {
     const schluessel = b.soll + "/" + b.dauer;
     if (schluessel === geraetVorgabe[i]) return;
     geraetVorgabe[i] = schluessel;
-    vorgabe[i] = { soll: Math.min(80, Math.max(35, Math.round(b.soll))),
-                   dauer: Math.min(5999, Math.max(30, b.dauer)) };
+    vorgabe[i] = { soll: Math.min(80, Math.max(35, b.soll)), // °C, bei °F-Werten nicht ganzzahlig
+                   dauer: Math.min(5999, Math.max(1, b.dauer)) };
     vorgabeZeigen(i);
   });
 }
@@ -802,6 +893,9 @@ function zeigen(s) {
     fahrenheit = !!(g && g.fahrenheit);
     karten.forEach((k, i) => vorgabeZeigen(i));
   }
+  if (g && g.temp_schritt) tempSchritt = g.temp_schritt;
+  startInF = !!(g && g.temp_schritt);
+  if (g && g.zeit_schritt) zeitSchritt = g.zeit_schritt;
   if (g) vorgabeUebernehmen(g.vorgabe);
   geraetZeigen(g, s.verbunden);
   s.boxen.forEach((b, i) => boxZeigen(i, b, s.verbunden));

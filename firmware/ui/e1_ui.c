@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "e1_symbole.h"
 #include "schriften/e1_schriften.h"
@@ -27,9 +28,9 @@ extern const unsigned e1_logo_anzahl;
 #define F_PRIMAER 0x2F80EDu
 #define F_DURCHSICHTIG 0xFFFFFFFFu
 
-#define NAV_BREITE 64
-#define INHALT_X 72
-#define INHALT_BREITE 400
+#define SEITE_X 8
+#define SEITE_BREITE 464 /* Seiten über die ganze Breite (ohne Navigationsleiste) */
+#define INHALT_BREITE 400 /* Einstellen-Fenster und Tastenfeld */
 #define HOEHE 320
 
 #define GRAD "\xC2\xB0"
@@ -54,10 +55,7 @@ static const voreinstellung_t voreinstellungen[] = {
     {"PA (Nylon) / PC", 8000, 720},
 };
 #define VOR_ANZAHL (sizeof voreinstellungen / sizeof voreinstellungen[0])
-#define VOR_PRO_SEITE 4u
 
-#define MINUTEN_SCHRITT 5u
-#define STUNDEN_MAX 99u
 
 static const char *tx(const e1_ui_t *ui, e1_text_t id) { return e1_text(ui->sprache, id); }
 _Static_assert(E1_SPRACHEN == E1_EINST_SPRACHEN, "Sprachanzahl muss übereinstimmen");
@@ -290,16 +288,13 @@ static bool moeglich(const e1_ui_t *ui, e1_dialog_t aktion, unsigned box) {
       return z == E1_KAMMER_TROCKNEN;
     case E1_DIALOG_STOPP:
       return z == E1_KAMMER_TROCKNEN || z == E1_KAMMER_PAUSE || z == E1_KAMMER_FERTIG;
-    case E1_DIALOG_PRESET:
-      return true; /* Vorgabe gilt für den nächsten Start, auch während eines Laufs */
     default:
       return false;
   }
 }
 
 static bool auswahl_dialog(e1_dialog_t d) {
-  return d == E1_DIALOG_START || d == E1_DIALOG_PAUSE || d == E1_DIALOG_STOPP ||
-         d == E1_DIALOG_PRESET;
+  return d == E1_DIALOG_START || d == E1_DIALOG_PAUSE || d == E1_DIALOG_STOPP;
 }
 
 static void start_fehler(e1_ui_t *ui, unsigned box, e1_ergebnis_t erg);
@@ -316,6 +311,33 @@ static e1_ergebnis_t aktion_ausfuehren(e1_ui_t *ui, e1_dialog_t aktion, unsigned
 static bool trocknung_laeuft(const e1_ui_t *ui);
 static void hinweis(e1_ui_t *ui, const char *titel, const char *inhalt);
 
+/* Start/Pause/Stopp für die Boxen in maske (Bit 0 = Box 1), soweit möglich;
+ * der erste Fehler erscheint als Hinweis. im_dialog: aus dem Auswahldialog
+ * heraus (der wird geschlossen, der Hinweis erst danach gezeichnet). */
+static void aktion_boxen(e1_ui_t *ui, e1_dialog_t aktion, unsigned maske, bool im_dialog) {
+  bool fehler = false;
+  unsigned fehler_box = 0;
+  e1_ergebnis_t fehler_erg = E1_ERG_OK;
+  for (unsigned k = 0; k < E1_UI_KAMMERN; ++k) {
+    if ((maske & (1u << k)) && moeglich(ui, aktion, k)) {
+      const e1_ergebnis_t erg = aktion_ausfuehren(ui, aktion, k);
+      befehl_fertig(ui, k);
+      if (erg != E1_ERG_OK && !fehler) {
+        fehler = true;
+        fehler_box = k;
+        fehler_erg = erg;
+      }
+    }
+  }
+  if (im_dialog) dialog_schliessen(ui);
+  if (fehler) {
+    ui->dialog_spaeter = im_dialog;
+    start_fehler(ui, fehler_box, fehler_erg);
+    ui->dialog_spaeter = false;
+  }
+  anzeige_auffrischen(ui);
+}
+
 static void bei_dialog_knopf(lv_event_t *e) {
   e1_ui_t *ui = lv_event_get_user_data(e);
   const unsigned knopf_nr = index_von(e);
@@ -325,44 +347,12 @@ static void bei_dialog_knopf(lv_event_t *e) {
       (void)e1_kammer_quittieren(ui->kammer[box]);
       befehl_fertig(ui, box);
       break;
-    case E1_DIALOG_PRESET:
-      /* Voreinstellung als Vorgabe der gewählten Box(en), dann Startseite */
-      if (knopf_nr != 0u && ui->dialog_preset < VOR_ANZAHL) {
-        for (unsigned k = 0; k < E1_UI_KAMMERN; ++k) {
-          if (knopf_nr == k + 1u || knopf_nr == 3u) {
-            ui->vorgabe[k].soll_c100 = voreinstellungen[ui->dialog_preset].soll_c100;
-            ui->vorgabe[k].dauer_min = voreinstellungen[ui->dialog_preset].dauer_min;
-          }
-        }
-        seite_anfordern(ui, E1_SEITE_START);
-      }
-      break;
     case E1_DIALOG_START:
     case E1_DIALOG_PAUSE:
     case E1_DIALOG_STOPP: {
       /* 1 = Box 1, 2 = Box 2, 3 = beide, 0 = Abbrechen */
-      const e1_dialog_t aktion = ui->dialog;
-      bool fehler = false;
-      unsigned fehler_box = 0;
-      e1_ergebnis_t fehler_erg = E1_ERG_OK;
-      for (unsigned k = 0; k < E1_UI_KAMMERN; ++k) {
-        if ((knopf_nr == k + 1u || knopf_nr == 3u) && moeglich(ui, aktion, k)) {
-          const e1_ergebnis_t erg = aktion_ausfuehren(ui, aktion, k);
-          befehl_fertig(ui, k);
-          if (erg != E1_ERG_OK && !fehler) {
-            fehler = true;
-            fehler_box = k;
-            fehler_erg = erg;
-          }
-        }
-      }
-      dialog_schliessen(ui);
-      if (fehler) {
-        ui->dialog_spaeter = true;
-        start_fehler(ui, fehler_box, fehler_erg);
-        ui->dialog_spaeter = false;
-      }
-      anzeige_auffrischen(ui);
+      const unsigned maske = knopf_nr == 3u ? 3u : knopf_nr ? 1u << (knopf_nr - 1u) : 0u;
+      aktion_boxen(ui, ui->dialog, maske, true);
       return;
     }
     case E1_DIALOG_UPDATE:
@@ -408,6 +398,11 @@ static void bei_sprache_seite(lv_event_t *e) {
   spaeter(ui);
 }
 
+/* Auswahldialog Box 1 / Box 2 / Beide: ✕ rechts oben in der 360 px breiten
+ * Karte, Auswahlknöpfe mindestens so hoch */
+#define DIALOG_X_X (360 - 12 - 56)
+#define DIALOG_WAHL_H 96
+
 static void dialog_zeichnen(e1_ui_t *ui) {
   lv_obj_clean(ui->dialog_ebene);
   if (ui->dialog == E1_DIALOG_KEINER) {
@@ -433,9 +428,6 @@ static void dialog_zeichnen(e1_ui_t *ui) {
   } else if (ui->dialog == E1_DIALOG_PAUSE) {
     symbol = LV_SYMBOL_PAUSE;
     farbe = F_TEXT;
-  } else if (ui->dialog == E1_DIALOG_PRESET) {
-    symbol = LV_SYMBOL_LIST;
-    farbe = F_TEXT;
   } else if (ui->dialog == E1_DIALOG_UPDATE) {
     symbol = LV_SYMBOL_REFRESH;
     farbe = F_TEXT;
@@ -447,7 +439,8 @@ static void dialog_zeichnen(e1_ui_t *ui) {
   lv_obj_set_pos(s, 20, 18);
   lv_obj_t *t = text(karte, &e1_schrift_20, F_TEXT, ui->dialog_titel);
   lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_WRAP);
-  lv_obj_set_width(t, 276);
+  /* Auswahldialog: rechts oben ✕ (Abbrechen), Titel entsprechend schmaler */
+  lv_obj_set_width(t, auswahl_dialog(ui->dialog) ? DIALOG_X_X - 64 - 8 : 276);
   lv_obj_set_pos(t, 64, 22);
   lv_obj_update_layout(t);
   int32_t y_text = 22 + lv_obj_get_height(t) + 14;
@@ -490,15 +483,20 @@ static void dialog_zeichnen(e1_ui_t *ui) {
     lv_obj_set_y(karte, (320 - hoehe) / 2);
   } else if (auswahl_dialog(ui->dialog)) {
     /* Welche Box? Nur Boxen wählbar, für die die Aktion möglich ist.
-     * Knöpfe unter Titel und Text; die Karte wächst bei Bedarf mit. */
+     * Abbrechen = ✕ rechts oben; die drei Knöpfe füllen den Rest der Karte
+     * (mindestens DIALOG_WAHL_H hoch, die Karte wächst bei Bedarf mit). */
+    ui->dialog_knopf[0] = knopf(karte, DIALOG_X_X, 12, 56, 44, F_KNOPF, &e1_schrift_20,
+                                LV_SYMBOL_CLOSE, bei_dialog_knopf, ui, 0);
     int32_t y = y_text - 6;
     if (ui->dialog_text[0]) {
       lv_obj_update_layout(i);
       y = y_text + lv_obj_get_height(i) + 12;
     }
     if (y < 76) y = 76;
-    const int32_t hoehe = y + 70 + 48 + 20;
-    if (hoehe > 220) {
+    int32_t h = 220 - 20 - y;
+    if (h < DIALOG_WAHL_H) {
+      h = DIALOG_WAHL_H;
+      const int32_t hoehe = y + h + 20;
       lv_obj_set_height(karte, hoehe);
       lv_obj_set_y(karte, (HOEHE - hoehe) / 2);
     }
@@ -506,16 +504,14 @@ static void dialog_zeichnen(e1_ui_t *ui) {
     char b[24];
     for (unsigned k = 0; k < E1_UI_KAMMERN; ++k) {
       lv_snprintf(b, sizeof b, "%s %u", tx(ui, T_BOX), k + 1u);
-      ui->dialog_knopf[k + 1u] = knopf(karte, 20 + (int32_t)k * 110, y, 100, 48, f,
+      ui->dialog_knopf[k + 1u] = knopf(karte, 20 + (int32_t)k * 110, y, 100, h, f,
                                        &e1_schrift_20, b, bei_dialog_knopf, ui, k + 1u);
       aktiviert(ui->dialog_knopf[k + 1u], moeglich(ui, ui->dialog, k));
     }
-    ui->dialog_knopf[3] = knopf(karte, 240, y, 100, 48, f, &e1_schrift_20, tx(ui, T_BEIDE),
+    ui->dialog_knopf[3] = knopf(karte, 240, y, 100, h, f, &e1_schrift_20, tx(ui, T_BEIDE),
                                 bei_dialog_knopf, ui, 3);
     aktiviert(ui->dialog_knopf[3],
               moeglich(ui, ui->dialog, 0) && moeglich(ui, ui->dialog, 1));
-    ui->dialog_knopf[0] = knopf(karte, 20, y + 70, 320, 48, F_KNOPF, &e1_schrift_20,
-                                tx(ui, T_ABBRECHEN), bei_dialog_knopf, ui, 0);
   } else if (ui->dialog == E1_DIALOG_UPDATE) {
     ui->dialog_knopf[0] = knopf(karte, 20, 152, 150, 48, F_KNOPF, &e1_schrift_20,
                                 tx(ui, T_ABBRECHEN), bei_dialog_knopf, ui, 0);
@@ -545,68 +541,135 @@ static void start_fehler(e1_ui_t *ui, unsigned box, e1_ergebnis_t erg) {
 
 /* ---- Navigation ----------------------------------------------------------- */
 
+/* Zahnrad (Startseite) bzw. Home (System) unten rechts */
 static void bei_navigation(lv_event_t *e) {
   e1_ui_t *ui = lv_event_get_user_data(e);
   if (index_von(e) == E1_SEITE_SYSTEM) ui->system_seite = 0;
   seite_anfordern(ui, (e1_seite_t)index_von(e));
 }
 
-static void navigation_bauen(e1_ui_t *ui, lv_obj_t *bild) {
-  static const char *const symbole[E1_NAV_SEITEN] = {LV_SYMBOL_HOME, LV_SYMBOL_LIST,
-                                                     LV_SYMBOL_SETTINGS};
-  lv_obj_t *leiste = flaeche(bild, 0, 0, NAV_BREITE, HOEHE, F_LEISTE, false);
-  lv_obj_set_style_radius(leiste, 0, 0);
-  lv_obj_t *linie = flaeche(bild, NAV_BREITE, 0, 1, HOEHE, F_LINIE, false);
-  lv_obj_set_style_radius(linie, 0, 0);
-  /* Symbole gleichmäßig über die Höhe verteilen (gleiche Abstände oben,
-   * dazwischen und unten) */
-  const int32_t abstand = (HOEHE - (int32_t)E1_NAV_SEITEN * 56) / ((int32_t)E1_NAV_SEITEN + 1);
-  for (unsigned i = 0; i < E1_NAV_SEITEN; ++i) {
-    const int32_t y = abstand + (int32_t)i * (56 + abstand);
-    ui->nav[i] = knopf(leiste, 6, y, 52, 56, F_LEISTE, &e1_schrift_28, symbole[i],
-                       bei_navigation, ui, i);
-    ui->nav_marke[i] = flaeche(leiste, 0, y + 8, 4, 40, F_TEXT, false);
-    lv_obj_set_style_radius(ui->nav_marke[i], 2, 0);
-  }
-}
-
 /* ---- Seite Start ------------------------------------------------------------ */
 
 static void einstellen_oeffnen(e1_ui_t *ui, unsigned box);
 
-/* Antippen einer Box-Karte: Einstellen-Overlay für diese Box */
-static void bei_box_karte(lv_event_t *e) {
-  einstellen_oeffnen(lv_event_get_user_data(e), index_von(e));
+/* Langer Druck: true und für das folgende CLICKED (LVGL sendet es auch nach
+ * einem langen Druck beim Loslassen) merken; CLICKED danach: false. */
+static bool lang_gedrueckt(e1_ui_t *ui, lv_event_t *e) {
+  const lv_event_code_t c = lv_event_get_code(e);
+  if (c == LV_EVENT_PRESSED) {
+    ui->lang_gedrueckt = false;
+    return false;
+  }
+  if (c == LV_EVENT_LONG_PRESSED) {
+    ui->lang_gedrueckt = true;
+    return true;
+  }
+  if (ui->lang_gedrueckt) {
+    ui->lang_gedrueckt = false;
+    return true;
+  }
+  return false;
 }
 
-/* Start, Pause, Stopp unten: jeweils Auswahl Box 1 / Box 2 / Beide */
+static void auswahl_zeigen(e1_ui_t *ui) {
+  for (unsigned i = 0; i < E1_UI_KAMMERN; ++i) {
+    if (!ui->tab[i]) continue;
+    const bool gewaehlt = ui->auswahl == i + 1u;
+    lv_obj_set_style_border_width(ui->tab[i], gewaehlt ? 3 : 1, 0);
+    lv_obj_set_style_border_color(ui->tab[i], lv_color_hex(gewaehlt ? F_PRIMAER : F_LINIE), 0);
+  }
+}
+
+static void lang_registrieren(lv_obj_t *o, lv_event_cb_t cb, e1_ui_t *ui) {
+  lv_obj_add_event_cb(o, cb, LV_EVENT_PRESSED, ui);
+  lv_obj_add_event_cb(o, cb, LV_EVENT_LONG_PRESSED, ui);
+  lv_obj_add_event_cb(o, cb, LV_EVENT_CLICKED, ui);
+}
+
+/* Box-Karte: kurz = Box auswählen (erneut kurz auf dieselbe Box hebt die
+ * Auswahl auf), lang = Einstellen-Overlay */
+static void bei_box_karte(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  const unsigned box = index_von(e);
+  if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+    (void)lang_gedrueckt(ui, e);
+  } else if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
+    (void)lang_gedrueckt(ui, e);
+    einstellen_oeffnen(ui, box);
+  } else if (!lang_gedrueckt(ui, e)) {
+    ui->auswahl = ui->auswahl == box + 1u ? 0u : box + 1u;
+    auswahl_zeigen(ui);
+  }
+}
+
+/* Start, Pause, Stopp unten: kurz für die ausgewählte Box, wenn dort
+ * möglich, sonst (und lang gedrückt) Auswahl Box 1 / Box 2 / Beide */
 static void bei_aktion(lv_event_t *e) {
   e1_ui_t *ui = lv_event_get_user_data(e);
   static const e1_dialog_t aktion[3] = {E1_DIALOG_START, E1_DIALOG_PAUSE, E1_DIALOG_STOPP};
   static const e1_text_t frage[3] = {T_START_FRAGE, T_PAUSE_FRAGE, T_STOPP_FRAGE};
   const unsigned i = index_von(e);
   if (i >= 3u) return;
+  const lv_event_code_t c = lv_event_get_code(e);
+  const bool lang = lang_gedrueckt(ui, e);
+  if (c == LV_EVENT_PRESSED || (lang && c != LV_EVENT_LONG_PRESSED)) return;
+  if (!lang && ui->auswahl >= 1u && ui->auswahl <= E1_UI_KAMMERN &&
+      moeglich(ui, aktion[i], ui->auswahl - 1u)) {
+    aktion_boxen(ui, aktion[i], 1u << (ui->auswahl - 1u), false);
+    return;
+  }
   dialog_oeffnen(ui, aktion[i], 0, tx(ui, frage[i]), "");
 }
 
-#define KARTE_B 194
+/* Zwei Karten über die ganze Breite, darunter vier gleich breite Knöpfe:
+ * Start, Pause, Stopp, System (auf der Seite System an derselben Stelle
+ * Home) */
+#define KARTE_B 226
 #define KARTE_H 240
+#define UNTEN_Y 256
+#define UNTEN_B 107
+#define UNTEN_X(i) ((int32_t)(i) * (UNTEN_B + 12))
+
+/* Platz für den Status neben dem Namen: Kartenbreite ohne Ränder (je 12),
+ * Abstand 10 und Rahmen (bis 3 bei Auswahl) */
+#define KOPF_FREI (KARTE_B - 12 - 10 - 12 - 4)
+
+static const lv_font_t *kopf_schrift(const e1_ui_t *ui, const char *name) {
+  static const e1_text_t zustaende[] = {T_BEREIT, T_TROCKNET, T_PAUSIERT,
+                                        T_FERTIG, T_FEHLER,   T_KEINE_BOX};
+  lv_point_t g;
+  lv_text_get_size(&g, name, &e1_schrift_20, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  const int32_t frei = KOPF_FREI - g.x;
+  for (unsigned z = 0; z < sizeof zustaende / sizeof zustaende[0]; ++z) {
+    lv_text_get_size(&g, tx(ui, zustaende[z]), &e1_schrift_20, 0, 0, LV_COORD_MAX,
+                     LV_TEXT_FLAG_NONE);
+    if (g.x > frei) return &e1_schrift_14;
+  }
+  return &e1_schrift_20;
+}
 
 static void seite_start_bauen(e1_ui_t *ui, lv_obj_t *s) {
   for (unsigned i = 0; i < E1_UI_KAMMERN; ++i) {
-    lv_obj_t *k = flaeche(s, (int32_t)i * 206, 8, KARTE_B, KARTE_H, F_FLAECHE, true);
+    lv_obj_t *k = flaeche(s, (int32_t)i * (KARTE_B + 12), 8, KARTE_B, KARTE_H, F_FLAECHE, true);
     lv_obj_set_clickable(k, true);
     lv_obj_set_user_data(k, (void *)(uintptr_t)i);
-    lv_obj_add_event_cb(k, bei_box_karte, LV_EVENT_CLICKED, ui);
+    lang_registrieren(k, bei_box_karte, ui);
     lv_obj_set_style_border_width(k, 1, 0);
     lv_obj_set_style_border_color(k, lv_color_hex(F_LINIE), 0);
     lv_obj_set_style_border_color(k, lv_color_hex(F_TEXT), LV_STATE_PRESSED);
     char name[16];
     lv_snprintf(name, sizeof name, "%s %u", tx(ui, T_BOX), i + 1u);
-    lv_obj_t *n = text(k, &e1_schrift_20, F_TEXT, name);
-    lv_obj_set_pos(n, 12, 8);
-    ui->tab_status[i] = text(k, &e1_schrift_14, F_GEDAEMPFT, "");
-    lv_obj_align(ui->tab_status[i], LV_ALIGN_TOP_RIGHT, -12, 12);
+    /* Name und Status gleich groß: 20 px, wenn jeder Status der Sprache
+     * daneben passt, sonst beide 14 px (test_status_passt) */
+    const lv_font_t *kopf = kopf_schrift(ui, name);
+    lv_obj_t *n = text(k, kopf, F_TEXT, name);
+    lv_obj_set_pos(n, 12, kopf == &e1_schrift_20 ? 8 : 12);
+    lv_obj_update_layout(n);
+    ui->tab_status[i] = text(k, kopf, F_GEDAEMPFT, "");
+    lv_obj_set_width(ui->tab_status[i], KOPF_FREI - lv_obj_get_width(n));
+    lv_label_set_long_mode(ui->tab_status[i], LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_align(ui->tab_status[i], LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(ui->tab_status[i], LV_ALIGN_TOP_RIGHT, -12, kopf == &e1_schrift_20 ? 8 : 12);
 
     /* Temperatur und Feuchte gleich groß (Nutzerwunsch 2026-12-06) */
     ui->ist[i] = text(k, &e1_schrift_48, F_TEXT, "");
@@ -637,12 +700,16 @@ static void seite_start_bauen(e1_ui_t *ui, lv_obj_t *s) {
   static const char *const symbole[3] = {LV_SYMBOL_PLAY, LV_SYMBOL_PAUSE, LV_SYMBOL_STOP};
   lv_obj_t *knoepfe[3];
   for (unsigned i = 0; i < 3u; ++i) {
-    knoepfe[i] = knopf(s, (int32_t)i * 138, 256, 124, 56, F_KNOPF, &e1_schrift_28, symbole[i],
-                       bei_aktion, ui, i);
+    knoepfe[i] = knopf(s, UNTEN_X(i), UNTEN_Y, UNTEN_B, 56, F_KNOPF, &e1_schrift_28, symbole[i],
+                       NULL, ui, i);
+    lang_registrieren(knoepfe[i], bei_aktion, ui);
   }
+  auswahl_zeigen(ui);
   ui->knopf_start = knoepfe[0];
   ui->knopf_pause = knoepfe[1];
   ui->knopf_stopp = knoepfe[2];
+  ui->knopf_system = knopf(s, UNTEN_X(3), UNTEN_Y, UNTEN_B, 56, F_KNOPF, &e1_schrift_28,
+                           LV_SYMBOL_SETTINGS, bei_navigation, ui, E1_SEITE_SYSTEM);
 }
 
 static void start_auffrischen(e1_ui_t *ui) {
@@ -691,45 +758,97 @@ static void start_auffrischen(e1_ui_t *ui) {
 /* Große −/+-Knöpfe statt Drehrollen: auf dem resistiven Touch ist Antippen
  * zuverlässig, Wischen nicht. Gedrückt halten wiederholt den Schritt. */
 
-enum { WERT_TEMP = 0, WERT_STUNDEN, WERT_MINUTEN };
+enum { WERT_TEMP = 0, WERT_DAUER, WERTE };
+
+/* Dauer im Raster des Zeitschritts (10 oder 30 min), mindestens ein Schritt,
+ * höchstens 99:59 abgerundet aufs Raster (99:50 bzw. 99:30) */
+static uint32_t dauer_max(const e1_ui_t *ui) {
+  return E1_DAUER_MAX_MIN / ui->zeit_schritt_min * ui->zeit_schritt_min;
+}
+
+/* Voreinstellung, deren Werte der Entwurf genau hat; VOR_ANZAHL = eigene
+ * Werte. Abgeleitet statt gespeichert: Ändern der Werte zeigt „Eigene“,
+ * Zurückstellen wieder den Namen. */
+static unsigned entwurf_vorlage(const e1_ui_t *ui) {
+  for (unsigned i = 0; i < VOR_ANZAHL; ++i) {
+    if (voreinstellungen[i].soll_c100 == ui->entwurf.soll_c100 &&
+        voreinstellungen[i].dauer_min == ui->entwurf.dauer_min) {
+      return i;
+    }
+  }
+  return VOR_ANZAHL;
+}
 
 static void entwurf_anzeigen(e1_ui_t *ui) {
   if (ui->wert[WERT_TEMP] == NULL) return;
   const int32_t soll = ui->entwurf.soll_c100;
-  const unsigned h = (unsigned)(ui->entwurf.dauer_min / 60u);
-  const unsigned m = (unsigned)(ui->entwurf.dauer_min % 60u);
+  const uint32_t dauer = ui->entwurf.dauer_min;
+  const unsigned v = entwurf_vorlage(ui);
+  if (ui->vorlage_name) {
+    lv_label_set_text(ui->vorlage_name,
+                      v < VOR_ANZAHL ? voreinstellungen[v].name : tx(ui, T_EIGENE_WERTE));
+    lv_obj_set_style_text_color(ui->vorlage_name,
+                                lv_color_hex(v < VOR_ANZAHL ? F_TEXT : F_GEDAEMPFT), 0);
+  }
   char t[24];
   temp_ganz(ui, t, sizeof t, soll);
   lv_label_set_text(ui->wert[WERT_TEMP], t);
-  lv_label_set_text_fmt(ui->wert[WERT_STUNDEN], "%u", h);
-  lv_label_set_text_fmt(ui->wert[WERT_MINUTEN], "%02u", m);
+  lv_label_set_text_fmt(ui->wert[WERT_DAUER], "%u:%02u", (unsigned)(dauer / 60u),
+                        (unsigned)(dauer % 60u));
   aktiviert(ui->minus[WERT_TEMP], soll > E1_SOLL_MIN_C100);
   aktiviert(ui->plus[WERT_TEMP], soll < E1_SOLL_MAX_C100);
-  aktiviert(ui->minus[WERT_STUNDEN], h > 0u);
-  aktiviert(ui->plus[WERT_STUNDEN], h < STUNDEN_MAX);
-  aktiviert(ui->minus[WERT_MINUTEN], m > 0u);
-  aktiviert(ui->plus[WERT_MINUTEN], m + MINUTEN_SCHRITT < 60u);
+  aktiviert(ui->minus[WERT_DAUER], dauer > ui->zeit_schritt_min);
+  aktiviert(ui->plus[WERT_DAUER], dauer < dauer_max(ui));
 }
 
 static void schritt(e1_ui_t *ui, unsigned wert, bool hoch) {
-  unsigned h = (unsigned)(ui->entwurf.dauer_min / 60u);
-  unsigned m = (unsigned)(ui->entwurf.dauer_min % 60u);
-  switch (wert) {
-    case WERT_TEMP:
-      if (hoch && ui->entwurf.soll_c100 < E1_SOLL_MAX_C100) ui->entwurf.soll_c100 += 100;
-      if (!hoch && ui->entwurf.soll_c100 > E1_SOLL_MIN_C100) ui->entwurf.soll_c100 -= 100;
-      break;
-    case WERT_STUNDEN:
-      if (hoch && h < STUNDEN_MAX) ++h;
-      if (!hoch && h > 0u) --h;
-      break;
-    case WERT_MINUTEN:
-    default:
-      if (hoch && m + MINUTEN_SCHRITT < 60u) m += MINUTEN_SCHRITT;
-      if (!hoch) m = m >= MINUTEN_SCHRITT ? m - MINUTEN_SCHRITT : 0u;
-      break;
+  if (wert == WERT_TEMP && ui->fahrenheit) {
+    /* In °F im Raster von 5 oder 10 °F (103 → 110 bzw. 100), Grenzen
+     * 95–176 °F; zurück in 1/100 °C gerundet */
+    const int32_t d = (int32_t)e1_ui_temp_schritt_grad(ui);
+    const int32_t min = (in_einheit(ui, E1_SOLL_MIN_C100) + 50) / 100;
+    const int32_t max = (in_einheit(ui, E1_SOLL_MAX_C100) + 50) / 100;
+    int32_t f = (in_einheit(ui, ui->entwurf.soll_c100) + 50) / 100;
+    if (hoch && f < max) f = (f / d + 1) * d;
+    if (!hoch && f > min) f = ((f + d - 1) / d - 1) * d;
+    if (f > max) f = max;
+    if (f < min) f = min;
+    ui->entwurf.soll_c100 = e1_ui_fahrenheit_zu_c100(f);
+  } else if (wert == WERT_TEMP) {
+    /* Auf das Raster des Schritts (1 oder 5 °C): 47 → 50 bzw. 45 */
+    const int32_t d = (int32_t)ui->temp_schritt_c * 100;
+    int32_t soll = ui->entwurf.soll_c100;
+    if (hoch && soll < E1_SOLL_MAX_C100) soll = (soll / d + 1) * d;
+    if (!hoch && soll > E1_SOLL_MIN_C100) soll = ((soll + d - 1) / d - 1) * d;
+    if (soll > E1_SOLL_MAX_C100) soll = E1_SOLL_MAX_C100;
+    if (soll < E1_SOLL_MIN_C100) soll = E1_SOLL_MIN_C100;
+    ui->entwurf.soll_c100 = soll;
+  } else {
+    /* Dauer als h:mm im Raster des Zeitschritts mit Übertrag:
+     * 6:00 → 6:30 → 7:00 (30 min), 6:05 → 6:10 bzw. 6:00 (10 min) */
+    const uint32_t d = ui->zeit_schritt_min;
+    uint32_t dauer = ui->entwurf.dauer_min;
+    if (hoch && dauer < dauer_max(ui)) dauer = (dauer / d + 1u) * d;
+    if (!hoch && dauer > d) dauer = ((dauer + d - 1u) / d - 1u) * d;
+    if (dauer > dauer_max(ui)) dauer = dauer_max(ui);
+    ui->entwurf.dauer_min = dauer;
   }
-  ui->entwurf.dauer_min = h * 60u + m;
+  entwurf_anzeigen(ui);
+}
+
+/* ‹ › wählt die vorige/nächste Voreinstellung (im Kreis); von eigenen
+ * Werten aus › die erste, ‹ die letzte */
+static void bei_vorlage(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  const bool weiter = index_von(e) == 1u;
+  unsigned v = entwurf_vorlage(ui);
+  if (v == VOR_ANZAHL) {
+    v = weiter ? 0u : (unsigned)VOR_ANZAHL - 1u;
+  } else {
+    v = weiter ? (v + 1u) % VOR_ANZAHL : (v + VOR_ANZAHL - 1u) % VOR_ANZAHL;
+  }
+  ui->entwurf.soll_c100 = voreinstellungen[v].soll_c100;
+  ui->entwurf.dauer_min = voreinstellungen[v].dauer_min;
   entwurf_anzeigen(ui);
 }
 
@@ -742,9 +861,11 @@ static void bei_schritt(lv_event_t *e) {
  * Objekte erst nach dem Ereignis löschen. */
 static void einstellen_schliessen(e1_ui_t *ui) {
   ui->einstellen_offen = false;
+  ui->tastenfeld = 0;
   lv_obj_set_hidden(ui->einstellen_ebene, true);
-  for (unsigned w = 0; w < 3u; ++w) ui->wert[w] = ui->minus[w] = ui->plus[w] = NULL;
-  ui->knopf_uebernehmen = NULL;
+  for (unsigned w = 0; w < WERTE; ++w) ui->wert[w] = ui->minus[w] = ui->plus[w] = NULL;
+  ui->knopf_uebernehmen = ui->vorlage_name = NULL;
+  ui->vorlage_knopf[0] = ui->vorlage_knopf[1] = NULL;
   ui->ziel_einstellen = true;
   spaeter(ui);
 }
@@ -775,6 +896,176 @@ static lv_obj_t *schrittknopf(e1_ui_t *ui, lv_obj_t *s, int32_t x, int32_t y, un
   return k;
 }
 
+/* ---- Tastenfeld im Einstellen-Overlay ------------------------------------------ */
+/* Antippen eines Werts öffnet in derselben Tafel ein Tastenfeld. Der alte Wert
+ * steht grau hinterlegt und wird von der ersten Ziffer ersetzt; ✓ setzt den
+ * Wert nur in den Entwurf (gespeichert wird erst mit „Übernehmen“). Eingabe
+ * ohne Schrittraster, Temperatur in der Anzeige-Einheit. */
+
+static const e1_text_t wert_namen[WERTE] = {T_TEMPERATUR, T_DAUER};
+
+/* Temperatur bis drei Stellen; Dauer bis vier Ziffern, gelesen als h:mm
+ * (die letzten beiden sind die Minuten) */
+static unsigned tf_stellen(unsigned w) { return w == WERT_TEMP ? 3u : 4u; }
+
+/* Erlaubte Temperatur in der Anzeige-Einheit */
+static void tf_grenzen(const e1_ui_t *ui, int32_t *min, int32_t *max) {
+  *min = (in_einheit(ui, E1_SOLL_MIN_C100) + 50) / 100;
+  *max = (in_einheit(ui, E1_SOLL_MAX_C100) + 50) / 100;
+}
+
+static int32_t tf_zahl(const e1_ui_t *ui) {
+  int32_t z = 0;
+  for (const char *p = ui->tf_eingabe; *p; ++p) z = z * 10 + (*p - '0');
+  return z;
+}
+
+/* Eingegebener Wert (Grad in der Anzeige-Einheit bzw. Dauer in min); false,
+ * wenn leer oder außerhalb des Bereichs. */
+static bool tf_wert(const e1_ui_t *ui, int32_t *v) {
+  if (ui->tastenfeld == 0u || ui->tf_eingabe[0] == 0) return false;
+  const int32_t z = tf_zahl(ui);
+  if (ui->tastenfeld - 1u == WERT_TEMP) {
+    int32_t min, max;
+    tf_grenzen(ui, &min, &max);
+    *v = z;
+    return z >= min && z <= max;
+  }
+  *v = z / 100 * 60 + z % 100;
+  return z % 100 <= 59 && *v >= 1 && *v <= (int32_t)E1_DAUER_MAX_MIN;
+}
+
+static void tf_anzeigen(e1_ui_t *ui) {
+  if (!ui->tf_anzeige) return;
+  if (ui->tastenfeld - 1u == WERT_DAUER && ui->tf_eingabe[0]) {
+    const int32_t z = tf_zahl(ui);
+    lv_label_set_text_fmt(ui->tf_anzeige, "%d:%02d", (int)(z / 100), (int)(z % 100));
+  } else {
+    lv_label_set_text(ui->tf_anzeige, ui->tf_eingabe);
+  }
+  lv_obj_set_style_bg_opa(ui->tf_anzeige, ui->tf_alt ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+  /* außerhalb des Bereichs (auch Minuten über 59) rot, ✓ gesperrt */
+  int32_t v;
+  const bool gueltig = tf_wert(ui, &v);
+  lv_obj_set_style_text_color(ui->tf_anzeige,
+                              lv_color_hex(gueltig || !ui->tf_eingabe[0] ? F_TEXT : F_ROT), 0);
+  aktiviert(ui->tf_ok, gueltig);
+  aktiviert(ui->tf_loeschen, ui->tf_eingabe[0] != 0);
+}
+
+/* Tastenfeld öffnen bzw. schließen: Neuaufbau erst nach dem Ereignis */
+static void tf_umschalten(e1_ui_t *ui, unsigned tastenfeld) {
+  ui->tastenfeld = tastenfeld;
+  ui->ziel_einstellen = true;
+  spaeter(ui);
+}
+
+static void bei_wert_antippen(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  const unsigned w = index_von(e);
+  if (w >= WERTE) return;
+  if (w == WERT_TEMP) {
+    const int32_t v = in_einheit(ui, ui->entwurf.soll_c100);
+    lv_snprintf(ui->tf_eingabe, sizeof ui->tf_eingabe, "%d", (int)((v + 50) / 100));
+  } else { /* 6:00 als Ziffern „600“ */
+    const uint32_t d = ui->entwurf.dauer_min;
+    lv_snprintf(ui->tf_eingabe, sizeof ui->tf_eingabe, "%u", (unsigned)(d / 60u * 100u + d % 60u));
+  }
+  ui->tf_alt = true;
+  tf_umschalten(ui, w + 1u);
+}
+
+static void bei_tf_ziffer(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  if (ui->tastenfeld == 0u) return;
+  size_t n = strlen(ui->tf_eingabe);
+  /* alten Wert ersetzen; keine führende Null */
+  if (ui->tf_alt || (n == 1u && ui->tf_eingabe[0] == '0')) n = 0;
+  ui->tf_alt = false;
+  if (n < tf_stellen(ui->tastenfeld - 1u)) {
+    ui->tf_eingabe[n] = (char)('0' + index_von(e));
+    ui->tf_eingabe[n + 1u] = 0;
+  }
+  tf_anzeigen(ui);
+}
+
+static void bei_tf_loeschen(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  const size_t n = strlen(ui->tf_eingabe);
+  if (ui->tf_alt) {
+    ui->tf_eingabe[0] = 0;
+  } else if (n > 0u) {
+    ui->tf_eingabe[n - 1u] = 0;
+  }
+  ui->tf_alt = false;
+  tf_anzeigen(ui);
+}
+
+static void bei_tf_ok(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  int32_t v;
+  if (!tf_wert(ui, &v)) return;
+  if (ui->tastenfeld - 1u == WERT_TEMP) {
+    /* °F gerundet auf 1/100 °C zurück; im Bereich bleibt es 35–80 °C */
+    ui->entwurf.soll_c100 = ui->fahrenheit ? e1_ui_fahrenheit_zu_c100(v) : v * 100;
+  } else {
+    ui->entwurf.dauer_min = (uint32_t)v;
+  }
+  tf_umschalten(ui, 0);
+}
+
+static void bei_tf_abbrechen(lv_event_t *e) { tf_umschalten(lv_event_get_user_data(e), 0); }
+
+/* Titel mit ✕, Anzeigefeld (Wert, Einheit, Bereich), Ziffern 1–9 und 0,
+ * rechts ⌫ und ein hohes ✓ */
+static void tastenfeld_bauen(e1_ui_t *ui, lv_obj_t *s) {
+  const unsigned w = ui->tastenfeld - 1u;
+  lv_obj_t *titel = text(s, &e1_schrift_20, F_TEXT, tx(ui, wert_namen[w]));
+  lv_obj_set_pos(titel, 8, 14);
+  ui->tf_abbrechen = knopf(s, INHALT_BREITE - 56, 2, 56, 44, F_KNOPF, &e1_schrift_20,
+                           LV_SYMBOL_CLOSE, bei_tf_abbrechen, ui, 0);
+
+  lv_obj_t *feld = flaeche(s, 0, 54, INHALT_BREITE, 60, F_FLAECHE, false);
+  ui->tf_anzeige = text(feld, &e1_schrift_28, F_TEXT, "");
+  lv_obj_set_style_bg_color(ui->tf_anzeige, lv_color_hex(F_KNOPF_GEDRUECKT), 0);
+  lv_obj_set_style_radius(ui->tf_anzeige, 6, 0);
+  lv_obj_set_style_pad_hor(ui->tf_anzeige, 8, 0);
+  lv_obj_set_style_text_align(ui->tf_anzeige, LV_TEXT_ALIGN_RIGHT, 0);
+  /* Zahl endet links der Mitte, Einheit rechts daneben */
+  lv_obj_align(ui->tf_anzeige, LV_ALIGN_RIGHT_MID, -(INHALT_BREITE / 2 - 14), 0);
+  lv_obj_t *e = text(feld, &e1_schrift_20, F_GEDAEMPFT, w == WERT_TEMP ? einheit(ui) : "h");
+  lv_obj_align(e, LV_ALIGN_LEFT_MID, INHALT_BREITE / 2 + 20, 2);
+  char bereich[24];
+  if (w == WERT_TEMP) {
+    int32_t min, max;
+    tf_grenzen(ui, &min, &max);
+    lv_snprintf(bereich, sizeof bereich, "%d\xE2\x80\x93%d", (int)min, (int)max);
+  } else {
+    lv_snprintf(bereich, sizeof bereich, "0:01\xE2\x80\x93%u:%02u",
+                (unsigned)(E1_DAUER_MAX_MIN / 60u), (unsigned)(E1_DAUER_MAX_MIN % 60u));
+  }
+  lv_obj_t *b = text(feld, &e1_schrift_14, F_GEDAEMPFT, bereich);
+  lv_obj_align(b, LV_ALIGN_RIGHT_MID, -12, 0);
+
+  for (unsigned z = 0; z < 10u; ++z) {
+    const int32_t x = z == 0u ? 0 : (int32_t)((z - 1u) % 3u) * 101;
+    const int32_t y = 122 + (int32_t)(z == 0u ? 3u : (z - 1u) / 3u) * 50;
+    char ziffer[2] = {(char)('0' + z), 0};
+    ui->tf_ziffer[z] = knopf(s, x, y, z == 0u ? 297 : 95, 44, F_KNOPF, &e1_schrift_28, ziffer,
+                             bei_tf_ziffer, ui, z);
+  }
+  ui->tf_loeschen = knopf(s, 303, 122, 95, 44, F_KNOPF, &e1_schrift_28, E1_SYMBOL_LOESCHEN,
+                          bei_tf_loeschen, ui, 0);
+  ui->tf_ok = knopf(s, 303, 172, 95, 144, F_PRIMAER, &e1_schrift_28, LV_SYMBOL_OK, bei_tf_ok, ui,
+                    0);
+  tf_anzeigen(ui);
+}
+
+static void tf_zeiger_loeschen(e1_ui_t *ui) {
+  ui->tf_anzeige = ui->tf_loeschen = ui->tf_ok = ui->tf_abbrechen = NULL;
+  for (unsigned z = 0; z < 10u; ++z) ui->tf_ziffer[z] = NULL;
+}
+
 static void einstellen_inhalt_bauen(e1_ui_t *ui, lv_obj_t *s) {
   char name[16];
   lv_snprintf(name, sizeof name, "%s %u", tx(ui, T_BOX), ui->box + 1u);
@@ -782,11 +1073,21 @@ static void einstellen_inhalt_bauen(e1_ui_t *ui, lv_obj_t *s) {
   lv_obj_set_pos(titel, 8, 14);
   (void)knopf(s, INHALT_BREITE - 56, 2, 56, 44, F_KNOPF, &e1_schrift_20, LV_SYMBOL_CLOSE,
               bei_einstellen_zu, ui, 0);
-  static const e1_text_t namen[3] = {T_TEMPERATUR, T_STUNDEN, T_MINUTEN};
-  for (unsigned w = 0; w < 3u; ++w) {
-    const int32_t y = 54 + (int32_t)w * 66;
+  /* Voreinstellung, Temperatur, Dauer zwischen Titel und „Übernehmen“ */
+  lv_obj_t *vz = flaeche(s, 0, 54, INHALT_BREITE, 60, F_FLAECHE, false);
+  for (unsigned k = 0; k < 2u; ++k) {
+    ui->vorlage_knopf[k] = knopf(vz, k ? 326 : 2, 2, 72, 56, F_KNOPF, &e1_schrift_20,
+                                 k ? LV_SYMBOL_RIGHT : LV_SYMBOL_LEFT, bei_vorlage, ui, k);
+  }
+  ui->vorlage_name = text(vz, &e1_schrift_20, F_TEXT, "");
+  lv_obj_set_width(ui->vorlage_name, INHALT_BREITE - 2 * 84);
+  lv_label_set_long_mode(ui->vorlage_name, LV_LABEL_LONG_MODE_DOTS);
+  lv_obj_set_style_text_align(ui->vorlage_name, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(ui->vorlage_name, LV_ALIGN_CENTER, 0, 0);
+  for (unsigned w = 0; w < WERTE; ++w) {
+    const int32_t y = 120 + (int32_t)w * 66;
     lv_obj_t *zeile = flaeche(s, 0, y, INHALT_BREITE, 60, F_FLAECHE, false);
-    lv_obj_t *n = text(zeile, &e1_schrift_20, F_GEDAEMPFT, tx(ui, namen[w]));
+    lv_obj_t *n = text(zeile, &e1_schrift_20, F_GEDAEMPFT, tx(ui, wert_namen[w]));
     lv_obj_align(n, LV_ALIGN_LEFT_MID, 12, 0);
     ui->minus[w] = schrittknopf(ui, zeile, 152, 2, w, false);
     ui->plus[w] = schrittknopf(ui, zeile, 326, 2, w, true);
@@ -794,6 +1095,14 @@ static void einstellen_inhalt_bauen(e1_ui_t *ui, lv_obj_t *s) {
     lv_obj_set_width(ui->wert[w], 100);
     lv_obj_set_style_text_align(ui->wert[w], LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(ui->wert[w], LV_ALIGN_LEFT_MID, 226, 0);
+    /* Antippen öffnet das Tastenfeld; gedrückt grau hinterlegt */
+    lv_obj_set_clickable(ui->wert[w], true);
+    lv_obj_set_user_data(ui->wert[w], (void *)(uintptr_t)w);
+    lv_obj_set_ext_click_area(ui->wert[w], 12);
+    lv_obj_set_style_radius(ui->wert[w], 8, 0);
+    lv_obj_set_style_bg_color(ui->wert[w], lv_color_hex(F_KNOPF_GEDRUECKT), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(ui->wert[w], LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(ui->wert[w], bei_wert_antippen, LV_EVENT_CLICKED, ui);
   }
   char setzen[32];
   lv_snprintf(setzen, sizeof setzen, LV_SYMBOL_OK "  %s", tx(ui, T_UEBERNEHMEN));
@@ -805,95 +1114,30 @@ static void einstellen_inhalt_bauen(e1_ui_t *ui, lv_obj_t *s) {
 /* Overlay: abgedunkelter Hintergrund, Tafel mit der Einstellen-Ansicht */
 static void einstellen_zeichnen(e1_ui_t *ui) {
   lv_obj_clean(ui->einstellen_ebene);
-  for (unsigned w = 0; w < 3u; ++w) ui->wert[w] = ui->minus[w] = ui->plus[w] = NULL;
-  ui->knopf_uebernehmen = NULL;
+  for (unsigned w = 0; w < WERTE; ++w) ui->wert[w] = ui->minus[w] = ui->plus[w] = NULL;
+  ui->knopf_uebernehmen = ui->vorlage_name = NULL;
+  ui->vorlage_knopf[0] = ui->vorlage_knopf[1] = NULL;
+  tf_zeiger_loeschen(ui);
   lv_obj_set_hidden(ui->einstellen_ebene, !ui->einstellen_offen);
   if (!ui->einstellen_offen) return;
   lv_obj_t *tafel = flaeche(ui->einstellen_ebene, 30, 0, 420, HOEHE, F_HINTERGRUND, true);
   lv_obj_set_style_border_width(tafel, 1, 0);
   lv_obj_set_style_border_color(tafel, lv_color_hex(F_LINIE), 0);
   lv_obj_t *inhalt = flaeche(tafel, 10, 2, INHALT_BREITE, HOEHE - 4, F_DURCHSICHTIG, false);
-  einstellen_inhalt_bauen(ui, inhalt);
+  if (ui->tastenfeld) {
+    tastenfeld_bauen(ui, inhalt);
+  } else {
+    einstellen_inhalt_bauen(ui, inhalt);
+  }
 }
 
 static void einstellen_oeffnen(e1_ui_t *ui, unsigned box) {
   if (box >= E1_UI_KAMMERN) return;
   ui->box = box;
   ui->entwurf = ui->vorgabe[box];
+  ui->tastenfeld = 0;
   ui->einstellen_offen = true;
   einstellen_zeichnen(ui);
-}
-
-/* ---- Seite Voreinstellungen ------------------------------------------------------ */
-
-static void voreinstellungen_auffrischen(e1_ui_t *ui) {
-  const unsigned seiten = (unsigned)((VOR_ANZAHL + VOR_PRO_SEITE - 1u) / VOR_PRO_SEITE);
-  for (unsigned z = 0; z < VOR_PRO_SEITE; ++z) {
-    const unsigned i = ui->vor_seite * VOR_PRO_SEITE + z;
-    if (i >= VOR_ANZAHL) {
-      lv_obj_set_hidden(ui->vor_zeile[z], true);
-      continue;
-    }
-    lv_obj_set_hidden(ui->vor_zeile[z], false);
-    lv_label_set_text(ui->vor_name[z], voreinstellungen[i].name);
-    char t[24];
-    char w[40];
-    temp_ganz(ui, t, sizeof t, voreinstellungen[i].soll_c100);
-    lv_snprintf(w, sizeof w, "%s \xC2\xB7 %u h", t, (unsigned)(voreinstellungen[i].dauer_min / 60u));
-    lv_label_set_text(ui->vor_wert[z], w);
-  }
-  lv_label_set_text_fmt(ui->vor_seitenzahl, "%u/%u", ui->vor_seite + 1u, seiten);
-}
-
-/* Voreinstellung antippen: fragen, für welche Box(en) sie gelten soll */
-static void bei_voreinstellung(lv_event_t *e) {
-  e1_ui_t *ui = lv_event_get_user_data(e);
-  const unsigned i = ui->vor_seite * VOR_PRO_SEITE + index_von(e);
-  if (i >= VOR_ANZAHL) return;
-  char titel[64], werte[40], t[24];
-  lv_snprintf(titel, sizeof titel, tx(ui, T_PRESET_FRAGE), voreinstellungen[i].name);
-  temp_ganz(ui, t, sizeof t, voreinstellungen[i].soll_c100);
-  lv_snprintf(werte, sizeof werte, "%s \xC2\xB7 %u h", t,
-              (unsigned)(voreinstellungen[i].dauer_min / 60u));
-  ui->dialog_preset = i;
-  dialog_oeffnen(ui, E1_DIALOG_PRESET, 0, titel, werte);
-}
-
-static void bei_blaettern(lv_event_t *e) {
-  e1_ui_t *ui = lv_event_get_user_data(e);
-  const unsigned seiten = (unsigned)((VOR_ANZAHL + VOR_PRO_SEITE - 1u) / VOR_PRO_SEITE);
-  if (index_von(e) == 0u) {
-    ui->vor_seite = ui->vor_seite == 0u ? seiten - 1u : ui->vor_seite - 1u;
-  } else {
-    ui->vor_seite = (ui->vor_seite + 1u) % seiten;
-  }
-  voreinstellungen_auffrischen(ui);
-}
-
-static void seite_voreinstellungen_bauen(e1_ui_t *ui, lv_obj_t *s) {
-  lv_obj_t *t = text(s, &e1_schrift_20, F_TEXT, tx(ui, T_VOREINSTELLUNGEN));
-  lv_obj_set_pos(t, 4, 14);
-  for (unsigned z = 0; z < VOR_PRO_SEITE; ++z) {
-    lv_obj_t *k = knopf(s, 0, 50 + (int32_t)z * 58, INHALT_BREITE, 50, F_FLAECHE,
-                        &e1_schrift_20, "", bei_voreinstellung, ui, z);
-    ui->vor_name[z] = lv_obj_get_child(k, 0);
-    lv_obj_align(ui->vor_name[z], LV_ALIGN_LEFT_MID, 16, 0);
-    ui->vor_wert[z] = text(k, &e1_schrift_20, F_GEDAEMPFT, "");
-    lv_obj_align(ui->vor_wert[z], LV_ALIGN_RIGHT_MID, -16, 0);
-    ui->vor_zeile[z] = k;
-  }
-  lv_obj_t *zurueck =
-      knopf(s, 0, 280, 80, 36, F_KNOPF, &e1_schrift_20, LV_SYMBOL_LEFT, bei_blaettern, ui, 0);
-  lv_obj_t *weiter =
-      knopf(s, 320, 280, 80, 36, F_KNOPF, &e1_schrift_20, LV_SYMBOL_RIGHT, bei_blaettern, ui, 1);
-  ui->vor_seitenzahl = text(s, &e1_schrift_20, F_GEDAEMPFT, "");
-  lv_obj_align(ui->vor_seitenzahl, LV_ALIGN_TOP_MID, 0, 286);
-  /* Passt alles auf eine Seite, braucht es kein Blättern */
-  const bool eine_seite = VOR_ANZAHL <= VOR_PRO_SEITE;
-  lv_obj_set_hidden(zurueck, eine_seite);
-  lv_obj_set_hidden(weiter, eine_seite);
-  lv_obj_set_hidden(ui->vor_seitenzahl, eine_seite);
-  voreinstellungen_auffrischen(ui);
 }
 
 /* ---- Seite System ------------------------------------------------------------ */
@@ -911,9 +1155,16 @@ static void bei_einheit(lv_event_t *e) {
   spaeter(ui);
 }
 
-static void bei_zeitformat(lv_event_t *e) {
+static void bei_temp_schritt(lv_event_t *e) {
   e1_ui_t *ui = lv_event_get_user_data(e);
-  ui->zeit_12h = index_von(e) == 1u;
+  ui->temp_schritt_c = index_von(e) == 1u ? 5u : 1u;
+  ui->ziel_neu_aufbauen = true;
+  spaeter(ui);
+}
+
+static void bei_zeit_schritt(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  ui->zeit_schritt_min = index_von(e) == 1u ? 30u : 10u;
   ui->ziel_neu_aufbauen = true;
   spaeter(ui);
 }
@@ -942,7 +1193,7 @@ static void text_einpassen(lv_obj_t *t, int32_t max_breite) {
 
 /* Zeile mit Beschriftung links; die Bedienelemente beginnen bei x = rechts. */
 static lv_obj_t *system_zeile(lv_obj_t *s, int32_t y, const char *name, int32_t rechts) {
-  lv_obj_t *z = flaeche(s, 0, y, INHALT_BREITE, ZEILE_HOEHE, F_FLAECHE, false);
+  lv_obj_t *z = flaeche(s, 0, y, SEITE_BREITE, ZEILE_HOEHE, F_FLAECHE, false);
   lv_obj_t *t = text(z, &e1_schrift_20, F_TEXT, name);
   text_einpassen(t, rechts - 16 - 4);
   lv_obj_align(t, LV_ALIGN_LEFT_MID, 16, 0);
@@ -951,11 +1202,11 @@ static lv_obj_t *system_zeile(lv_obj_t *s, int32_t y, const char *name, int32_t 
 
 /* Zwei Auswahlknöpfe rechts in einer Zeile; der aktive ist hervorgehoben. */
 /* Linke Kante eines Auswahlpaars (zwei Knöpfe der Breite breite rechts). */
-#define PAAR_X(breite) (INHALT_BREITE - 8 - 2 * (breite) - 4)
+#define PAAR_X(breite) (SEITE_BREITE - 8 - 2 * (breite) - 4)
 /* Display-Abschaltung: −/Wert/+ rechts in der Zeile */
 #define DA_KNOPF 52
 #define DA_WERT 72
-#define DA_X (INHALT_BREITE - 8 - 2 * DA_KNOPF - DA_WERT)
+#define DA_X (SEITE_BREITE - 8 - 2 * DA_KNOPF - DA_WERT)
 
 static void auswahl_paar(e1_ui_t *ui, lv_obj_t *z, int32_t breite, const char *a, const char *b,
                          bool a_aktiv, lv_event_cb_t aktion, uintptr_t index_a,
@@ -1009,6 +1260,9 @@ static void bei_kalibrieren(lv_event_t *e) {
 }
 
 /* ---- Seite System: Steuerung (Blätterseite 1) ---------------------------------- */
+
+/* Blätterseiten der Seite System (ui->system_seite) */
+enum { SYSTEM_EINHEIT = 0, SYSTEM_ANZEIGE, SYSTEM_GERAET };
 
 static void bei_silent(lv_event_t *e) {
   e1_ui_t *ui = lv_event_get_user_data(e);
@@ -1078,7 +1332,7 @@ static void bei_testausgang(lv_event_t *e) {
 
 static void bei_diagnose_zurueck(lv_event_t *e) {
   e1_ui_t *ui = lv_event_get_user_data(e);
-  ui->system_seite = 1;
+  ui->system_seite = SYSTEM_GERAET;
   seite_anfordern(ui, E1_SEITE_SYSTEM);
 }
 
@@ -1097,13 +1351,13 @@ static void bei_diagnose(lv_event_t *e) {
 static void seite_diagnose_bauen(e1_ui_t *ui, lv_obj_t *s) {
   lv_obj_t *t = text(s, &e1_schrift_20, F_TEXT, tx(ui, T_DIAGNOSE));
   lv_obj_set_pos(t, 4, 10);
-  (void)knopf(s, INHALT_BREITE - 72, 4, 72, 36, F_KNOPF, &e1_schrift_20, LV_SYMBOL_LEFT,
+  (void)knopf(s, SEITE_BREITE - 72, 4, 72, 36, F_KNOPF, &e1_schrift_20, LV_SYMBOL_LEFT,
               bei_diagnose_zurueck, ui, 0);
   ui->diag_text = text(s, &e1_schrift_14, F_TEXT, "");
   lv_obj_set_pos(ui->diag_text, 4, 46);
-  lv_obj_set_width(ui->diag_text, INHALT_BREITE - 8);
+  lv_obj_set_width(ui->diag_text, SEITE_BREITE - 8);
   for (unsigned i = 0; i < 4u; ++i) {
-    ui->diag_knopf[i] = knopf(s, (int32_t)i * 101, 268, 96, 44, F_KNOPF, &e1_schrift_20,
+    ui->diag_knopf[i] = knopf(s, UNTEN_X(i), 268, UNTEN_B, 44, F_KNOPF, &e1_schrift_20,
                               test_namen[i], bei_testausgang, ui, i);
   }
   diagnose_auffrischen(ui);
@@ -1118,39 +1372,66 @@ static void bei_system_blaettern(lv_event_t *e) {
   spaeter(ui);
 }
 
-/* Blätterseite 1: Steuerung und Temperatureinheit */
-static void system_seite_steuerung(e1_ui_t *ui, lv_obj_t *s) {
-  lv_obj_t *z = system_zeile(s, 42, tx(ui, T_SILENT), PAAR_X(72));
-  auswahl_paar(ui, z, 72, tx(ui, T_EIN), tx(ui, T_AUS), ui->silent, bei_silent, 0, 1);
-  z = system_zeile(s, 96, tx(ui, T_BOX_ERKENNUNG), PAAR_X(72));
-  auswahl_paar(ui, z, 72, tx(ui, T_EIN), tx(ui, T_AUS), ui->box_erkennung, bei_box_erkennung, 0,
+/* Blätterseite 1: Temperatureinheit, Temperatur- und Zeitschritt */
+static void system_seite_einheit(e1_ui_t *ui, lv_obj_t *s) {
+  lv_obj_t *z = system_zeile(s, 42, tx(ui, T_EINHEIT), PAAR_X(72));
+  auswahl_paar(ui, z, 72, GRAD "C", GRAD "F", !ui->fahrenheit, bei_einheit, 0, 1);
+  /* fein/grob in der Anzeige-Einheit: 1/5 °C bzw. 5/10 °F */
+  z = system_zeile(s, 96, tx(ui, T_TEMP_SCHRITT), PAAR_X(72));
+  auswahl_paar(ui, z, 72, ui->fahrenheit ? "5 " GRAD "F" : "1 " GRAD "C",
+               ui->fahrenheit ? "10 " GRAD "F" : "5 " GRAD "C", ui->temp_schritt_c == 1u,
+               bei_temp_schritt, 0, 1);
+  /* breitere Knöpfe, damit „30 min“ in 20 px passt */
+  z = system_zeile(s, 150, tx(ui, T_ZEIT_SCHRITT), PAAR_X(88));
+  auswahl_paar(ui, z, 88, "10 min", "30 min", ui->zeit_schritt_min == 10u, bei_zeit_schritt, 0,
                1);
-  z = system_zeile(s, 150, tx(ui, T_DISPLAY_AUS), DA_X);
+}
+
+/* Blätterseite 2: Sprache, Display-Abschaltung, Silent, Box-Erkennung */
+static void system_seite_anzeige(e1_ui_t *ui, lv_obj_t *s) {
+  lv_obj_t *z = system_zeile(s, 42, tx(ui, T_SPRACHE), SEITE_BREITE - 8 - 188);
+  ui->sprache_auswahl = knopf(z, SEITE_BREITE - 8 - 188, 6, 188, 36, F_KNOPF, &e1_schrift_20,
+                              sprachname[ui->sprache], bei_sprache, ui, 0);
+  z = system_zeile(s, 96, tx(ui, T_DISPLAY_AUS), DA_X);
   ui->display_aus_minus = knopf(z, DA_X, 6, DA_KNOPF, 36, F_KNOPF,
                                 &e1_schrift_20, LV_SYMBOL_MINUS, bei_display_aus, ui, 0);
-  ui->display_aus_plus = knopf(z, INHALT_BREITE - 8 - DA_KNOPF, 6, DA_KNOPF, 36, F_KNOPF,
+  ui->display_aus_plus = knopf(z, SEITE_BREITE - 8 - DA_KNOPF, 6, DA_KNOPF, 36, F_KNOPF,
                                &e1_schrift_20, LV_SYMBOL_PLUS, bei_display_aus, ui, 1);
   ui->display_aus_wert = text(z, &e1_schrift_20, F_TEXT, "");
   lv_obj_set_style_text_align(ui->display_aus_wert, LV_TEXT_ALIGN_CENTER, 0);
   display_aus_zeigen(ui);
-  z = system_zeile(s, 204, tx(ui, T_EINHEIT), PAAR_X(72));
-  auswahl_paar(ui, z, 72, GRAD "C", GRAD "F", !ui->fahrenheit, bei_einheit, 0, 1);
+  z = system_zeile(s, 150, tx(ui, T_SILENT), PAAR_X(72));
+  auswahl_paar(ui, z, 72, tx(ui, T_EIN), tx(ui, T_AUS), ui->silent, bei_silent, 0, 1);
+  z = system_zeile(s, 204, tx(ui, T_BOX_ERKENNUNG), PAAR_X(72));
+  auswahl_paar(ui, z, 72, tx(ui, T_EIN), tx(ui, T_AUS), ui->box_erkennung, bei_box_erkennung, 0,
+               1);
 }
 
-/* Blätterseite 2: Sprache, Zeitformat, Update, Kalibrieren, Version */
+static void wlan_zeigen(e1_ui_t *ui) {
+  if (ui->wlan_wert == NULL) return;
+  char t[32];
+  if (!ui->wlan[0]) {
+    lv_snprintf(t, sizeof t, "\xE2\x80\x93");
+  } else {
+    lv_snprintf(t, sizeof t, "%s%s", ui->wlan_hotspot ? "Hotspot " : "", ui->wlan);
+  }
+  lv_label_set_text(ui->wlan_wert, t);
+}
+
+/* Blätterseite 3: Update, Kalibrieren, Adresse des WLAN-Moduls, Version */
 static void system_seite_geraet(e1_ui_t *ui, lv_obj_t *s) {
-  lv_obj_t *z = system_zeile(s, 42, tx(ui, T_SPRACHE), 204);
-  ui->sprache_auswahl = knopf(z, 204, 6, 188, 36, F_KNOPF, &e1_schrift_20,
-                              sprachname[ui->sprache], bei_sprache, ui, 0);
-  z = system_zeile(s, 96, tx(ui, T_ZEITFORMAT), PAAR_X(72));
-  auswahl_paar(ui, z, 72, "24 h", "12 h", !ui->zeit_12h, bei_zeitformat, 0, 1);
-  z = flaeche(s, 0, 150, INHALT_BREITE, ZEILE_HOEHE, F_FLAECHE, false);
+  lv_obj_t *z = flaeche(s, 0, 42, SEITE_BREITE, ZEILE_HOEHE, F_FLAECHE, false);
   ui->knopf_update =
-      knopf(z, 8, 6, 188, 36, F_KNOPF, &e1_schrift_20, tx(ui, T_UPDATE), bei_update, ui, 0);
-  ui->knopf_kalibrieren = knopf(z, 204, 6, 188, 36, F_KNOPF, &e1_schrift_20,
+      knopf(z, 8, 6, 220, 36, F_KNOPF, &e1_schrift_20, tx(ui, T_UPDATE), bei_update, ui, 0);
+  ui->knopf_kalibrieren = knopf(z, 236, 6, 220, 36, F_KNOPF, &e1_schrift_20,
                                 tx(ui, T_KALIBRIEREN), bei_kalibrieren, ui, 0);
 
-  z = flaeche(s, 0, 204, INHALT_BREITE, 56, F_FLAECHE, false);
+  z = system_zeile(s, 96, tx(ui, T_WLAN), 200);
+  ui->wlan_wert = text(z, &e1_schrift_20, F_TEXT, "");
+  lv_obj_align(ui->wlan_wert, LV_ALIGN_RIGHT_MID, -16, 0);
+  wlan_zeigen(ui);
+
+  z = flaeche(s, 0, 150, SEITE_BREITE, 56, F_FLAECHE, false);
   lv_obj_t *t = text(z, &e1_schrift_28, F_GEDAEMPFT, E1_SYMBOL_INFO);
   lv_obj_align(t, LV_ALIGN_LEFT_MID, 16, 0);
   char v[48];
@@ -1168,19 +1449,25 @@ static void seite_system_bauen(e1_ui_t *ui, lv_obj_t *s) {
   lv_obj_t *t = text(s, &e1_schrift_20, F_TEXT, tx(ui, T_SYSTEM));
   lv_obj_set_pos(t, 4, 10);
   if (ui->system_seite >= E1_SYSTEM_SEITEN) ui->system_seite = 0;
-  if (ui->system_seite == 0u) {
-    system_seite_steuerung(ui, s);
-  } else {
-    system_seite_geraet(ui, s);
+  switch (ui->system_seite) {
+    case SYSTEM_EINHEIT: system_seite_einheit(ui, s); break;
+    case SYSTEM_ANZEIGE: system_seite_anzeige(ui, s); break;
+    default: system_seite_geraet(ui, s); break;
   }
-  (void)knopf(s, 0, 280, 80, 36, F_KNOPF, &e1_schrift_20, LV_SYMBOL_LEFT, bei_system_blaettern,
-              ui, 0);
-  (void)knopf(s, 320, 280, 80, 36, F_KNOPF, &e1_schrift_20, LV_SYMBOL_RIGHT,
+  /* unten wie auf der Startseite: ‹ 1/3 › in den ersten drei Feldern, Home
+   * an der Stelle des Zahnrads */
+  (void)knopf(s, UNTEN_X(0), UNTEN_Y, UNTEN_B, 56, F_KNOPF, &e1_schrift_20, LV_SYMBOL_LEFT,
+              bei_system_blaettern, ui, 0);
+  (void)knopf(s, UNTEN_X(2), UNTEN_Y, UNTEN_B, 56, F_KNOPF, &e1_schrift_20, LV_SYMBOL_RIGHT,
               bei_system_blaettern, ui, 1);
   ui->system_seitenzahl = text(s, &e1_schrift_20, F_GEDAEMPFT, "");
   lv_label_set_text_fmt(ui->system_seitenzahl, "%u/%u", ui->system_seite + 1u,
                         (unsigned)E1_SYSTEM_SEITEN);
-  lv_obj_align(ui->system_seitenzahl, LV_ALIGN_TOP_MID, 0, 286);
+  lv_obj_set_width(ui->system_seitenzahl, UNTEN_B);
+  lv_obj_set_style_text_align(ui->system_seitenzahl, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_pos(ui->system_seitenzahl, UNTEN_X(1), UNTEN_Y + 16);
+  ui->knopf_home = knopf(s, UNTEN_X(3), UNTEN_Y, UNTEN_B, 56, F_KNOPF, &e1_schrift_28,
+                         LV_SYMBOL_HOME, bei_navigation, ui, E1_SEITE_START);
 }
 
 /* ---- Aufbau und Aktualisierung ---------------------------------------------- */
@@ -1201,12 +1488,10 @@ static void seiten_zeiger_loeschen(e1_ui_t *ui) {
     ui->ist[i] = ui->soll[i] = ui->feuchte[i] = ui->restzeit[i] = NULL;
   }
   ui->knopf_start = ui->knopf_pause = ui->knopf_stopp = NULL;
-  for (unsigned z = 0; z < VOR_PRO_SEITE; ++z) {
-    ui->vor_zeile[z] = ui->vor_name[z] = ui->vor_wert[z] = NULL;
-  }
-  ui->vor_seitenzahl = NULL;
+  ui->knopf_system = ui->knopf_home = NULL;
   ui->display_aus_wert = ui->display_aus_minus = ui->display_aus_plus = NULL;
   ui->knopf_update = ui->knopf_kalibrieren = ui->info_zeile = ui->system_seitenzahl = NULL;
+  ui->wlan_wert = NULL;
   ui->diag_text = NULL;
   for (unsigned i = 0; i < 4u; ++i) ui->diag_knopf[i] = NULL;
 }
@@ -1218,7 +1503,6 @@ static void seite_bauen(e1_ui_t *ui, e1_seite_t seite) {
   ui->seite = seite;
   ui->ziel_seite = seite;
   switch (seite) {
-    case E1_SEITE_VOREINSTELLUNGEN: seite_voreinstellungen_bauen(ui, ui->inhalt); break;
     case E1_SEITE_SYSTEM: seite_system_bauen(ui, ui->inhalt); break;
     case E1_SEITE_DIAGNOSE: seite_diagnose_bauen(ui, ui->inhalt); break;
     case E1_SEITE_START:
@@ -1226,13 +1510,6 @@ static void seite_bauen(e1_ui_t *ui, e1_seite_t seite) {
     default: seite_start_bauen(ui, ui->inhalt); break;
   }
   ui->gebaut = seite;
-  const unsigned markiert = seite == E1_SEITE_DIAGNOSE ? E1_SEITE_SYSTEM : (unsigned)seite;
-  for (unsigned i = 0; i < E1_NAV_SEITEN; ++i) {
-    const bool aktiv = i == markiert;
-    lv_obj_set_hidden(ui->nav_marke[i], !aktiv);
-    lv_obj_set_style_text_color(lv_obj_get_child(ui->nav[i], 0),
-                                lv_color_hex(aktiv ? F_TEXT : F_GEDAEMPFT), 0);
-  }
   anzeige_auffrischen(ui);
 }
 
@@ -1249,8 +1526,7 @@ static void aufbauen(e1_ui_t *ui) {
   lv_obj_set_style_bg_opa(bild, LV_OPA_COVER, 0);
   lv_obj_set_scrollable(bild, false);
 
-  navigation_bauen(ui, bild);
-  ui->inhalt = flaeche(bild, INHALT_X, 0, INHALT_BREITE, HOEHE, F_DURCHSICHTIG, false);
+  ui->inhalt = flaeche(bild, SEITE_X, 0, SEITE_BREITE, HOEHE, F_DURCHSICHTIG, false);
   lv_obj_set_style_radius(ui->inhalt, 0, 0);
   ui->gebaut = E1_SEITEN;
 
@@ -1291,9 +1567,10 @@ void e1_ui_init(e1_ui_t *ui, e1_kammer_t *kammern[E1_UI_KAMMERN],
   ui->sprache = start->sprache < E1_SPRACHEN ? (e1_sprache_t)start->sprache : E1_SPRACHE_DE;
   if (!e1_texte_sprache_verfuegbar(ui->sprache)) ui->sprache = E1_SPRACHE_DE;
   ui->fahrenheit = start->fahrenheit; /* Standard: Celsius */
-  ui->zeit_12h = start->zeit_12h;     /* Standard: 24 h */
   ui->silent = start->silent;
   ui->display_aus_min = start->display_aus_min;
+  ui->temp_schritt_c = start->temp_schritt_c == 1u ? 1u : 5u;
+  ui->zeit_schritt_min = start->zeit_schritt_min == 10u ? 10u : 30u;
   ui->touch_kal = start->touch;
   ui->entwurf = ui->vorgabe[0];
   ui->seite = E1_SEITE_START;
@@ -1358,6 +1635,14 @@ bool e1_ui_einstellung_setzen(e1_ui_t *ui, e1_ui_einst_t art, unsigned wert) {
       if (wert > 1u) return false;
       ui->fahrenheit = wert != 0u;
       break;
+    case E1_UI_EINST_TEMP_SCHRITT:
+      if (wert != 1u && wert != 5u) return false;
+      ui->temp_schritt_c = (uint8_t)wert;
+      break;
+    case E1_UI_EINST_ZEIT_SCHRITT:
+      if (wert != 10u && wert != 30u) return false;
+      ui->zeit_schritt_min = (uint8_t)wert;
+      break;
     default:
       return false;
   }
@@ -1365,6 +1650,23 @@ bool e1_ui_einstellung_setzen(e1_ui_t *ui, e1_ui_einst_t art, unsigned wert) {
   ui->ziel_neu_aufbauen = true;
   spaeter(ui);
   return true;
+}
+
+int32_t e1_ui_fahrenheit_zu_c100(int32_t grad_f) {
+  const int32_t z = (grad_f * 100 - 3200) * 5; /* 1/900 °C */
+  return (z >= 0 ? z + 4 : z - 4) / 9;
+}
+
+unsigned e1_ui_temp_schritt_grad(const e1_ui_t *ui) {
+  const bool fein = ui->temp_schritt_c == 1u;
+  if (ui->fahrenheit) return fein ? 5u : 10u;
+  return fein ? 1u : 5u;
+}
+
+void e1_ui_wlan_setzen(e1_ui_t *ui, const char *adresse, bool hotspot) {
+  lv_snprintf(ui->wlan, sizeof ui->wlan, "%s", adresse ? adresse : "");
+  ui->wlan_hotspot = hotspot && ui->wlan[0];
+  wlan_zeigen(ui);
 }
 
 void e1_ui_fahrenheit_setzen(e1_ui_t *ui, bool fahrenheit) {

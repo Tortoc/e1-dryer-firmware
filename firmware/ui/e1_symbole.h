@@ -13,5 +13,7 @@
 #define E1_SYMBOL_OK_KREIS   "\xEF\x81\x98" /* U+F058 check-circle */
 #define E1_SYMBOL_REGLER     "\xEF\x87\x9E" /* U+F1DE sliders */
 #define E1_SYMBOL_FEUER      "\xEF\x81\xAD" /* U+F06D fire */
+/* nur in e1_schrift_28 */
+#define E1_SYMBOL_LOESCHEN   "\xEF\x95\x9A" /* U+F55A backspace */
 
 #endif

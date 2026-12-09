@@ -32,6 +32,10 @@ bool e1_wlan_verbinden(const char *ssid, const char *pass);
 /* Hotspot sofort öffnen (z. B. „WLAN wechseln“). */
 void e1_wlan_hotspot(void);
 
+/* Adresse fürs Display: im WLAN die eigene, sonst die des offenen Hotspots
+ * (*hotspot = true); false ohne beides. */
+bool e1_wlan_adresse(char *ip, size_t n, bool *hotspot);
+
 /* {"verbunden","ssid","ip","hotspot","versuch":"keiner|verbinde|ok|fehler"} */
 void e1_wlan_status_json(cJSON *ziel);
 

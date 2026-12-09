@@ -87,11 +87,14 @@ static void test_speicher(void) {
 static void test_einstellungen(void) {
   e1_einstellungen_t e, f;
   e1_einstellungen_standard(&e);
-  PRUEFE(!e.fahrenheit && !e.zeit_12h && e.box_erkennung);
+  PRUEFE(!e.fahrenheit && e.box_erkennung);
+  PRUEFE(e.temp_schritt_c == 5u && e.zeit_schritt_min == 30u);
   PRUEFE(e1_einstellungen_pruefen(&e));
   e.sprache = 1;
   e.silent = true;
   e.display_aus_min = 10;
+  e.temp_schritt_c = 1;
+  e.zeit_schritt_min = 10;
   e.vorgabe[1].soll_c100 = 6500;
   e.vorgabe[1].dauer_min = 125;
   e.touch_kalibriert = true;
@@ -104,6 +107,10 @@ static void test_einstellungen(void) {
   PRUEFE(f.touch.c == -12345 && f.vorgabe[1].dauer_min == 125 && f.silent);
   PRUEFE_GLEICH(f.display_aus_min, 10);
   PRUEFE_GLEICH(p[3], 10);
+  PRUEFE(f.temp_schritt_c == 1u && f.zeit_schritt_min == 10u && (p[2] & 192u) == 192u);
+  /* Ältere Stände ohne Bit 64/128: Standard 5 °C und 30 min */
+  p[2] = (uint8_t)(p[2] & ~192u);
+  PRUEFE(e1_einstellungen_entpacken(&f, p) && f.temp_schritt_c == 5u && f.zeit_schritt_min == 30u);
   p[0] = 99;
   PRUEFE(!e1_einstellungen_entpacken(&f, p));
   /* Ungültige Werte werden ersetzt */
@@ -111,8 +118,11 @@ static void test_einstellungen(void) {
   e.vorgabe[0].soll_c100 = 12000;
   e.vorgabe[1].dauer_min = 0;
   e.display_aus_min = 7;
+  e.temp_schritt_c = 2;
+  e.zeit_schritt_min = 15;
   PRUEFE(!e1_einstellungen_pruefen(&e));
   PRUEFE_GLEICH(e.display_aus_min, 0);
+  PRUEFE(e.temp_schritt_c == 5u && e.zeit_schritt_min == 30u);
   PRUEFE_GLEICH(e.sprache, 0);
   PRUEFE_GLEICH(e.vorgabe[0].soll_c100, 5000);
   PRUEFE_GLEICH(e.vorgabe[1].dauer_min, 360);

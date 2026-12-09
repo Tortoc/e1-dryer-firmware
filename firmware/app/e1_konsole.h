@@ -25,6 +25,8 @@
 #include "e1_app.h"
 
 #define E1_KONSOLE_TEST_MS (5u * 60u * 1000u)
+/* Adresse des WLAN-Moduls gilt so lange ohne neue Meldung („wlan …“, alle 10 s) */
+#define E1_KONSOLE_WLAN_MS (60u * 1000u)
 
 /* Ein empfangenes Zeichen verarbeiten (ruft die Anwendung selbst auf). */
 void e1_konsole_zeichen(e1_app_t *a, char c, uint32_t jetzt);

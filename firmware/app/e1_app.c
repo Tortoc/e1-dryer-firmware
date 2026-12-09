@@ -51,10 +51,11 @@ static void einstellungen_aus_ui(e1_app_t *a, e1_einstellungen_t *e) {
   *e = a->einst;
   e->sprache = (uint8_t)a->ui.sprache;
   e->fahrenheit = a->ui.fahrenheit;
-  e->zeit_12h = a->ui.zeit_12h;
   e->box_erkennung = a->ui.box_erkennung;
   e->silent = a->ui.silent;
   e->display_aus_min = a->ui.display_aus_min;
+  e->temp_schritt_c = a->ui.temp_schritt_c;
+  e->zeit_schritt_min = a->ui.zeit_schritt_min;
   for (unsigned i = 0; i < E1_UI_KAMMERN; ++i) e->vorgabe[i] = a->ui.vorgabe[i];
   if (a->ui.touch_neu_kalibriert) {
     e->touch = a->ui.touch_kal;

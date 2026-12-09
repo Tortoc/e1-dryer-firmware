@@ -11,6 +11,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "e1_wlan.h"
 #include "sdkconfig.h"
 
 #define UART_NR UART_NUM_1
@@ -18,6 +19,8 @@
 #define ABFRAGE_MS 500 /* Box-Zustand schnell in der Weboberfläche */
 #define ANTWORT_MS 2000
 #define VERBUNDEN_MS 6000
+#define WLAN_MELDEN_MS 10000  /* Adresse fürs Display; der STM32 vergisst sie nach 60 s */
+#define WLAN_NOCHMAL_MS 60000 /* abgelehnt (Firmware vor 0.21.0) oder keine Antwort */
 
 static const char *TAG = "e1_link";
 
@@ -131,7 +134,7 @@ static void status_abfragen(void) {
   xSemaphoreGive(sperre);
 }
 
-static void auftrag_ausfuehren(auftrag_t *a) {
+static void antwort_lesen(auftrag_t *a) {
   senden(a->zeile);
   char z[ZEILE_MAX];
   a->ok = false;
@@ -152,7 +155,30 @@ static void auftrag_ausfuehren(auftrag_t *a) {
       break;
     }
   }
+}
+
+static void auftrag_ausfuehren(auftrag_t *a) {
+  antwort_lesen(a);
   ESP_LOGI(TAG, "%s -> %s %s", a->zeile, a->ok ? "ok" : "Fehler:", a->ok ? "" : a->grund);
+}
+
+/* Eigene Adresse alle 10 s und bei jeder Änderung an den STM32 melden
+ * (System, Seite 3); lehnt er ab, erst nach einer Minute wieder. */
+static void wlan_melden(void) {
+  static char zuletzt[sizeof ((auftrag_t *)0)->zeile];
+  static int64_t faellig_us;
+  char ip[16];
+  bool hotspot = false;
+  if (!e1_wlan_adresse(ip, sizeof ip, &hotspot)) ip[0] = 0;
+  auftrag_t a = {0};
+  if (!e1_protokoll_wlan_befehl(a.zeile, sizeof a.zeile, ip, hotspot)) return;
+  const int64_t jetzt = esp_timer_get_time();
+  const bool neu = strcmp(a.zeile, zuletzt) != 0;
+  if (!neu && jetzt < faellig_us) return;
+  antwort_lesen(&a);
+  if (neu) ESP_LOGI(TAG, "%s -> %s", a.zeile, a.ok ? "ok" : a.grund);
+  strcpy(zuletzt, a.zeile);
+  faellig_us = jetzt + (int64_t)(a.ok ? WLAN_MELDEN_MS : WLAN_NOCHMAL_MS) * 1000;
 }
 
 static void link_task(void *arg) {
@@ -173,6 +199,7 @@ static void link_task(void *arg) {
       auftrag_ausfuehren(a);
       xSemaphoreGive(a->fertig);
     }
+    wlan_melden();
     status_abfragen();
     xSemaphoreGive(uart_sperre);
   }

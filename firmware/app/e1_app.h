@@ -82,6 +82,8 @@ typedef struct {
   uint8_t konsole_gemeldet[E1_UI_KAMMERN]; /* zuletzt gemeldeter Zustand (@E) */
   bool testmodus; /* Heizung gesperrt, Ausgänge per Konsole */
   uint32_t testmodus_ms;
+  bool wlan_bekannt; /* WLAN-Modul hat seine Adresse gemeldet („wlan …“) */
+  uint32_t wlan_ms;  /* letzte Meldung */
   /* Display-Abschaltung */
   bool display_dunkel;
   e1_dialog_t letzter_dialog;

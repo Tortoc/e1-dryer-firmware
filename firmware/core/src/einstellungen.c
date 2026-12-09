@@ -11,10 +11,11 @@ void e1_einstellungen_standard(e1_einstellungen_t *e) {
   memset(e, 0, sizeof *e);
   e->sprache = 0;
   e->fahrenheit = false;
-  e->zeit_12h = false;
   e->box_erkennung = true;
   e->silent = false;
   e->display_aus_min = 0;
+  e->temp_schritt_c = 5;
+  e->zeit_schritt_min = 30;
   for (unsigned i = 0; i < E1_EINST_KAMMERN; ++i) {
     e->vorgabe[i].soll_c100 = 5000;
     e->vorgabe[i].dauer_min = 360; /* PLA-Voreinstellung: 50 °C · 6 h */
@@ -37,6 +38,14 @@ bool e1_einstellungen_pruefen(e1_einstellungen_t *e) {
   }
   if (!stufe) {
     e->display_aus_min = s.display_aus_min;
+    ok = false;
+  }
+  if (e->temp_schritt_c != 1u && e->temp_schritt_c != 5u) {
+    e->temp_schritt_c = s.temp_schritt_c;
+    ok = false;
+  }
+  if (e->zeit_schritt_min != 10u && e->zeit_schritt_min != 30u) {
+    e->zeit_schritt_min = s.zeit_schritt_min;
     ok = false;
   }
   for (unsigned i = 0; i < E1_EINST_KAMMERN; ++i) {
@@ -70,10 +79,14 @@ void e1_einstellungen_packen(const e1_einstellungen_t *e, uint8_t p[E1_EINST_GRO
   memset(p, 0, E1_EINST_GROESSE);
   p[0] = E1_EINST_FORMAT;
   p[1] = e->sprache;
-  p[2] = (uint8_t)((e->fahrenheit ? 1u : 0u) | (e->zeit_12h ? 2u : 0u) |
+  p[2] = (uint8_t)((e->fahrenheit ? 1u : 0u) |
                    (e->box_erkennung ? 4u : 0u) | (e->silent ? 8u : 0u) |
-                   (e->touch_kalibriert ? 32u : 0u));
-  /* Bit 16 und p[4..7]: früher Auto-Trocknen (entfernt 2026-11-18), frei */
+                   (e->touch_kalibriert ? 32u : 0u) | (e->temp_schritt_c == 1u ? 64u : 0u) |
+                   (e->zeit_schritt_min == 10u ? 128u : 0u));
+  /* Bit 2: früher Zeitformat 12 h (entfernt 2026-12-09, ohne Wirkung), frei.
+   * Bit 16 und p[4..7]: früher Auto-Trocknen (entfernt 2026-11-18), frei.
+   * Bit 64 = Temperaturschritt 1 °C, Bit 128 = Zeitschritt 10 min (ab 0.21.0);
+   * in älteren Ständen 0 = Standard 5 °C bzw. 30 min. */
   p[3] = e->display_aus_min; /* in älteren Ständen 0 = nie */
   for (unsigned i = 0; i < E1_EINST_KAMMERN; ++i) {
     w32(&p[8 + 8 * i], (uint32_t)e->vorgabe[i].soll_c100);
@@ -87,10 +100,11 @@ bool e1_einstellungen_entpacken(e1_einstellungen_t *e, const uint8_t p[E1_EINST_
   if (p[0] != E1_EINST_FORMAT) return false;
   e->sprache = p[1];
   e->fahrenheit = (p[2] & 1u) != 0u;
-  e->zeit_12h = (p[2] & 2u) != 0u;
   e->box_erkennung = (p[2] & 4u) != 0u;
   e->silent = (p[2] & 8u) != 0u;
   e->touch_kalibriert = (p[2] & 32u) != 0u;
+  e->temp_schritt_c = (p[2] & 64u) != 0u ? 1u : 5u;
+  e->zeit_schritt_min = (p[2] & 128u) != 0u ? 10u : 30u;
   e->display_aus_min = p[3];
   for (unsigned i = 0; i < E1_EINST_KAMMERN; ++i) {
     e->vorgabe[i].soll_c100 = (int32_t)r32(&p[8 + 8 * i]);

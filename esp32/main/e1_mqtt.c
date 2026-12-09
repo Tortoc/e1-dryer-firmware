@@ -179,7 +179,7 @@ static void nachricht(const char *thema, int tl, const char *daten, int dl, bool
       return;
     }
     char zeile[48], grund[64] = "";
-    if (e1_protokoll_befehl(zeile, sizeof zeile, d, k + 1u, soll[k], dauer[k]) &&
+    if (e1_protokoll_befehl(zeile, sizeof zeile, d, k + 1u, soll[k], dauer[k], false) &&
         !e1_link_befehl(zeile, grund, sizeof grund)) {
       ESP_LOGW(TAG, "%s: %s", zeile, grund);
     }

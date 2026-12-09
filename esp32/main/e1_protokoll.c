@@ -131,7 +131,7 @@ e1_antwort_t e1_protokoll_antwort(const char *zeile, char *grund, size_t n) {
 }
 
 size_t e1_protokoll_befehl(char *puf, size_t n, const char *befehl, unsigned box, int temp,
-                           int min) {
+                           int min, bool fahrenheit) {
   static const char *const erlaubt[] = {"start", "pause", "weiter", "stopp", "quittieren"};
   bool ok = false;
   for (size_t i = 0; befehl && i < sizeof erlaubt / sizeof erlaubt[0]; ++i) {
@@ -141,10 +141,10 @@ size_t e1_protokoll_befehl(char *puf, size_t n, const char *befehl, unsigned box
   int l;
   if (!strcmp(befehl, "start")) {
     /* Grenzen wie in der E1-Firmware (firmware/core/include/e1/kammer.h) */
-    if (temp < E1_SOLL_MIN_GRAD || temp > E1_SOLL_MAX_GRAD || min < 1 || min > E1_DAUER_MAX_MIN) {
-      return 0;
-    }
-    l = snprintf(puf, n, "start %u %d %d", box, temp, min);
+    const int t_min = fahrenheit ? E1_SOLL_MIN_GRAD_F : E1_SOLL_MIN_GRAD;
+    const int t_max = fahrenheit ? E1_SOLL_MAX_GRAD_F : E1_SOLL_MAX_GRAD;
+    if (temp < t_min || temp > t_max || min < 1 || min > E1_DAUER_MAX_MIN) return 0;
+    l = snprintf(puf, n, "start %u %d%s %d", box, temp, fahrenheit ? "f" : "", min);
   } else {
     l = snprintf(puf, n, "%s %u", befehl, box);
   }
@@ -206,6 +206,10 @@ bool e1_protokoll_geraet(const char *zeile, e1_geraet_t *g) {
     } else if (!strcmp(k, "fa") && zahl(v, 0, 1, &z)) {
       neu.fahrenheit = z != 0;
       gefunden |= 1u << 4;
+    } else if (!strcmp(k, "ts") && zahl(v, 1, 5, &z) && (z == 1 || z == 5)) {
+      neu.temp_schritt = (uint8_t)z; /* optional (ab 0.21.0) */
+    } else if (!strcmp(k, "zs") && zahl(v, 10, 30, &z) && (z == 10 || z == 30)) {
+      neu.zeit_schritt = (uint8_t)z; /* optional (ab 0.21.0) */
     } else if (!strcmp(k, "v1") && vorgabe_lesen(v, &neu.vorgabe_soll_c100[0], &neu.vorgabe_min[0])) {
       gefunden |= 1u << 5;
     } else if (!strcmp(k, "v2") && vorgabe_lesen(v, &neu.vorgabe_soll_c100[1], &neu.vorgabe_min[1])) {
@@ -240,7 +244,7 @@ size_t e1_protokoll_sprachen(const char *zeile, char kuerzel[][3], size_t max) {
 size_t e1_protokoll_einstellung_befehl(char *puf, size_t n, const char *name, const char *wert) {
   static const char *const erlaubt[][6] = {
       {"silent", "0", "1"}, {"box", "0", "1"}, {"display", "0", "1", "5", "10", "30"},
-      {"einheit", "c", "f"}};
+      {"einheit", "c", "f"}, {"tempschritt", "1", "5"}, {"zeitschritt", "10", "30"}};
   if (!name || !wert) return 0;
   for (size_t i = 0; i < sizeof erlaubt / sizeof erlaubt[0]; ++i) {
     if (strcmp(name, erlaubt[i][0])) continue;
@@ -251,6 +255,18 @@ size_t e1_protokoll_einstellung_befehl(char *puf, size_t n, const char *name, co
     }
   }
   return 0;
+}
+
+size_t e1_protokoll_wlan_befehl(char *puf, size_t n, const char *ip, bool hotspot) {
+  int l;
+  if (!ip || !ip[0]) {
+    l = snprintf(puf, n, "wlan -");
+  } else if (strlen(ip) > 15u || strspn(ip, "0123456789.") != strlen(ip)) {
+    return 0;
+  } else {
+    l = snprintf(puf, n, "wlan %s%s", hotspot ? "hotspot " : "", ip);
+  }
+  return l > 0 && (size_t)l < n ? (size_t)l : 0;
 }
 
 size_t e1_protokoll_sprache_befehl(char *puf, size_t n, const char *kuerzel) {

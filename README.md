@@ -32,9 +32,15 @@ is built for. The original firmware is not included in this repository.
 - Touch UI (LVGL 9) in 14 languages: German, English, French, Spanish,
   Italian, Portuguese, Turkish, Czech, Polish, Ukrainian, Greek, Simplified
   Chinese, Japanese, Korean (CJK in the "full" build variant only).
-- Filament presets, fail-safe settings storage (two copies with CRC in the
-  board's SPI flash), silent mode,
-  screen timeout, °C/°F, quiet fan run-on after drying.
+- Full-width home screen: tap a box to select it for start, pause and stop,
+  long-press it to adjust; a long press on start, pause or stop asks for
+  box 1, box 2 or both.
+- Filament presets or custom values per box, set with − / + in
+  selectable steps (1 or 5 °C, 10 or 30 min) or typed on a keypad that
+  marks out-of-range values in red.
+- Fail-safe settings storage (two copies with CRC in the board's SPI
+  flash), silent mode, screen timeout, °C/°F, quiet fan run-on after
+  drying; shows the WiFi module's address in the system settings.
 - Serial console on the debug header (status, commands, diagnostics).
 - Own bootloader with USB-stick update (`E1_FW.BIN`) – optional, not
   tested on a device.
@@ -42,7 +48,9 @@ is built for. The original firmware is not included in this repository.
 **WiFi module** (ESP32-S3, `esp32/`, optional)
 
 - Web interface in the style of the display: status and control of both
-  chambers, presets, language and system settings, all 14 languages.
+  chambers with a live h:mm:ss countdown, presets or typed values,
+  language and system settings (including temperature and time steps),
+  all 14 languages.
 - MQTT with Home Assistant discovery (sensors, controls, "drying finished"
   events).
 - Installs dryer firmware through the STM32 ROM bootloader (no USB stick, no

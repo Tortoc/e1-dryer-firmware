@@ -49,13 +49,11 @@ typedef struct {
 
 typedef enum {
   E1_SEITE_START = 0,
-  E1_SEITE_VOREINSTELLUNGEN,
   E1_SEITE_SYSTEM,
   E1_SEITE_DIAGNOSE, /* versteckt: langer Druck auf die Firmware-Zeile */
   E1_SEITEN
 } e1_seite_t;
-#define E1_NAV_SEITEN 3u /* Seiten mit Symbol in der Navigationsleiste */
-#define E1_SYSTEM_SEITEN 2u /* Blätterseiten der Seite System */
+#define E1_SYSTEM_SEITEN 3u /* Blätterseiten der Seite System */
 
 typedef enum {
   E1_DIALOG_KEINER = 0,
@@ -65,7 +63,6 @@ typedef enum {
   E1_DIALOG_START, /* Auswahl Box 1 / Box 2 / Beide / Abbrechen */
   E1_DIALOG_PAUSE,
   E1_DIALOG_STOPP,
-  E1_DIALOG_PRESET, /* Voreinstellung übernehmen: Box 1 / Box 2 / Beide */
   E1_DIALOG_UPDATE,
   E1_DIALOG_SPRACHE
 } e1_dialog_t;
@@ -87,10 +84,12 @@ typedef struct {
 
   e1_sprache_t sprache;
   bool fahrenheit;    /* Standard: Celsius */
-  bool zeit_12h;      /* Standard: 24 h (für spätere Uhrzeitanzeige) */
   bool box_erkennung; /* Standard: ein; wird an die Kammern weitergegeben */
   bool silent;        /* Lüfter 70 % */
   uint8_t display_aus_min; /* 0 = nie (e1_einst_display_aus_min) */
+  uint8_t temp_schritt_c;  /* −/+ der Solltemperatur: 1 = fein (1 °C / 5 °F),
+                            * 5 = grob (5 °C / 10 °F) */
+  uint8_t zeit_schritt_min; /* −/+ der Minuten: 10 oder 30 min */
 
   /* Touch-Kalibrierung: Rohwerte von der Anwendung, Ergebnis für sie */
   bool (*touch_roh)(uint16_t *x, uint16_t *y);
@@ -119,8 +118,10 @@ typedef struct {
   lv_obj_t *diag_knopf[4];
   e1_seite_t seite;
   unsigned box;          /* Box im Einstellen-Overlay */
-  unsigned vor_seite;   /* Seite der Voreinstellungsliste */
-  unsigned system_seite; /* Blätterseite der Seite System (0 = Steuerung) */
+  unsigned auswahl;      /* lang gedrückte Box-Karte: 0 = keine, 1 = Box 1, 2 = Box 2 */
+  bool lang_gedrueckt;   /* das folgende CLICKED gehört zu einem langen Druck */
+  unsigned system_seite; /* Blätterseite der Seite System (0 = Steuerung,
+                          * 1 = Anzeige, 2 = Gerät) */
   unsigned sprache_seite; /* E1_UI_SPRACHEN_PRO_SEITE Sprachen je Auswahlseite */
   e1_ui_vorgabe_t vorgabe[E1_UI_KAMMERN]; /* zuletzt gestartet je Box */
   e1_ui_vorgabe_t entwurf;                /* Werte auf der Seite Einstellen */
@@ -128,7 +129,6 @@ typedef struct {
 
   e1_dialog_t dialog;
   unsigned dialog_box;
-  unsigned dialog_preset; /* Index der Voreinstellung (E1_DIALOG_PRESET) */
   char dialog_titel[128];
   char dialog_text[256];
   /* Name der Update-Datei für den Hinweis (NULL = update.GZH) */
@@ -141,16 +141,22 @@ typedef struct {
   bool dialog_spaeter; /* im Ereignis eines Dialogknopfs: erst danach zeichnen */
   bool einstellen_offen;  /* Einstellen-Overlay (Temperatur/Zeit einer Box) */
   bool ziel_einstellen;   /* Overlay nach dem Ereignis neu zeichnen */
+  /* Tastenfeld im Einstellen-Overlay (Antippen eines Werts): 0 = zu, sonst
+   * Wert + 1 (Temperatur, Dauer; Dauer als Ziffern h:mm, z. B. „630“). Solange tf_alt gilt, steht der
+   * alte Wert grau hinterlegt in tf_eingabe; die erste Ziffer ersetzt ihn. */
+  unsigned tastenfeld;
+  char tf_eingabe[5];
+  bool tf_alt;
+  char wlan[16];     /* Adresse des WLAN-Moduls, leer = unbekannt */
+  bool wlan_hotspot;
   e1_seite_t ziel_seite;
 
   /* Widgets */
-  lv_obj_t *nav[E1_NAV_SEITEN];
-  lv_obj_t *nav_marke[E1_NAV_SEITEN];
   lv_obj_t *inhalt;     /* Behälter der sichtbaren Seite */
   lv_obj_t *einstellen_ebene; /* Overlay über der Seite, unter den Dialogen */
   e1_seite_t gebaut;    /* aktuell aufgebaute Seite (E1_SEITEN = keine) */
   /* Startseite: je Box eine Karte (Antippen = Einstellen), unten Start,
-   * Pause, Stopp für beide Boxen (jeweils mit Auswahldialog) */
+   * Pause, Stopp für beide Boxen (jeweils mit Auswahldialog) und System */
   lv_obj_t *tab[E1_UI_KAMMERN];
   lv_obj_t *tab_status[E1_UI_KAMMERN];
   lv_obj_t *ist[E1_UI_KAMMERN];
@@ -160,20 +166,26 @@ typedef struct {
   lv_obj_t *knopf_start;
   lv_obj_t *knopf_pause;
   lv_obj_t *knopf_stopp;
-  lv_obj_t *wert[3];   /* Einstellen: Temperatur, Stunden, Minuten */
-  lv_obj_t *minus[3];
-  lv_obj_t *plus[3];
+  lv_obj_t *knopf_system; /* Startseite unten rechts: Seite System */
+  lv_obj_t *knopf_home;   /* Seite System, gleiche Stelle: zurück zur Startseite */
+  lv_obj_t *wert[2];   /* Einstellen: Temperatur, Dauer (h:mm) */
+  lv_obj_t *minus[2];
+  lv_obj_t *plus[2];
   lv_obj_t *knopf_uebernehmen;
-  lv_obj_t *vor_zeile[4];
-  lv_obj_t *vor_name[4];
-  lv_obj_t *vor_wert[4];
-  lv_obj_t *vor_seitenzahl;
+  lv_obj_t *vorlage_name;     /* Einstellen: Voreinstellung oder „Eigene“ */
+  lv_obj_t *vorlage_knopf[2]; /* ‹ und › */
+  lv_obj_t *tf_anzeige;   /* Tastenfeld: eingegebener bzw. alter Wert */
+  lv_obj_t *tf_ziffer[10];
+  lv_obj_t *tf_loeschen;  /* ⌫: letzte Ziffer bzw. alten Wert löschen */
+  lv_obj_t *tf_ok;        /* nur bei gültigem Wert aktiv */
+  lv_obj_t *tf_abbrechen;
   lv_obj_t *display_aus_wert;
   lv_obj_t *display_aus_minus;
   lv_obj_t *display_aus_plus;
   lv_obj_t *knopf_update;
   lv_obj_t *knopf_kalibrieren;
   lv_obj_t *info_zeile; /* Firmware-Version (langer Druck: Diagnose) */
+  lv_obj_t *wlan_wert;  /* Adresse des WLAN-Moduls (Seite 3) */
   lv_obj_t *system_seitenzahl;
   lv_obj_t *sprache_auswahl;
   lv_obj_t *startbild; /* Startbild-Ebene, NULL wenn nicht sichtbar */
@@ -212,15 +224,25 @@ bool e1_ui_sprache_waehlen(e1_ui_t *ui, e1_sprache_t sprache);
 /* Am Display wählbare und vorhandene Sprache? */
 bool e1_ui_sprache_waehlbar(e1_sprache_t sprache);
 void e1_ui_fahrenheit_setzen(e1_ui_t *ui, bool fahrenheit);
+/* Adresse des WLAN-Moduls für System, Seite 3 („192.168.1.23“, im Hotspot
+ * mit Vorsatz „Hotspot“); leer oder NULL = unbekannt („–“) */
+void e1_ui_wlan_setzen(e1_ui_t *ui, const char *adresse, bool hotspot);
+/* Ganze °F in 1/100 °C, gerundet (Tastenfeld, −/+ in °F, Konsole „start … 110f“) */
+int32_t e1_ui_fahrenheit_zu_c100(int32_t grad_f);
+/* Schritt der −/+-Knöpfe in Grad der Anzeige-Einheit (1/5 °C bzw. 5/10 °F) */
+unsigned e1_ui_temp_schritt_grad(const e1_ui_t *ui);
 /* Einstellungen der Seite System von außen (Konsole, WLAN-Modul) wie am
  * Display setzen und speichern: Silent und Box-Erkennung 0/1, Display aus
- * in Minuten (nur die Stufen aus e1_einst_display_aus_min), Fahrenheit 0/1.
+ * in Minuten (nur die Stufen aus e1_einst_display_aus_min), Fahrenheit 0/1,
+ * Temperaturschritt 1/5 (°C), Zeitschritt 10/30 (min).
  * Nicht während der Touch-Kalibrierung. false = abgelehnt. */
 typedef enum {
   E1_UI_EINST_SILENT,
   E1_UI_EINST_BOX_ERKENNUNG,
   E1_UI_EINST_DISPLAY_AUS,
   E1_UI_EINST_FAHRENHEIT,
+  E1_UI_EINST_TEMP_SCHRITT,
+  E1_UI_EINST_ZEIT_SCHRITT,
 } e1_ui_einst_t;
 bool e1_ui_einstellung_setzen(e1_ui_t *ui, e1_ui_einst_t art, unsigned wert);
 void e1_ui_box_erkennung_setzen(e1_ui_t *ui, bool aktiv);

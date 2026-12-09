@@ -26,7 +26,7 @@ static volatile bool verbunden;
 static volatile bool hotspot;
 static volatile versuch_t versuch;
 static volatile int fehlversuche;
-static esp_netif_t *sta_netif;
+static esp_netif_t *sta_netif, *ap_netif;
 static esp_timer_handle_t hotspot_an_timer, hotspot_aus_timer;
 static SemaphoreHandle_t sperre;
 static char ssid_aktiv[33];
@@ -142,7 +142,7 @@ void e1_wlan_start(const e1_einstellungen_t *e) {
   sperre = xSemaphoreCreateMutex();
   ESP_ERROR_CHECK(esp_netif_init());
   sta_netif = esp_netif_create_default_wifi_sta();
-  esp_netif_create_default_wifi_ap();
+  ap_netif = esp_netif_create_default_wifi_ap();
   esp_netif_set_hostname(sta_netif, CONFIG_LWIP_LOCAL_HOSTNAME);
   const wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
   ESP_ERROR_CHECK(esp_wifi_init(&init));
@@ -214,6 +214,21 @@ bool e1_wlan_verbinden(const char *ssid, const char *pass) {
   const bool ok = esp_wifi_connect() == ESP_OK;
   xSemaphoreGive(sperre);
   return ok;
+}
+
+bool e1_wlan_adresse(char *ip, size_t n, bool *hotspot) {
+  esp_netif_ip_info_t info = {0};
+  *hotspot = false;
+  if (verbunden && sta_netif && esp_netif_get_ip_info(sta_netif, &info) == ESP_OK) {
+    snprintf(ip, n, IPSTR, IP2STR(&info.ip));
+    return true;
+  }
+  if (hotspot && ap_netif && esp_netif_get_ip_info(ap_netif, &info) == ESP_OK) {
+    snprintf(ip, n, IPSTR, IP2STR(&info.ip));
+    *hotspot = true;
+    return true;
+  }
+  return false;
 }
 
 void e1_wlan_status_json(cJSON *ziel) {

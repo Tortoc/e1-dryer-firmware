@@ -79,23 +79,43 @@ static void test_ereignis(void) {
 
 static void test_befehl(void) {
   char p[40];
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 55, 240) > 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 55, 240, false) > 0);
   PRUEFE(!strcmp(p, "start 1 55 240"));
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "stopp", 2, 0, 0) > 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "stopp", 2, 0, 0, false) > 0);
   PRUEFE(!strcmp(p, "stopp 2"));
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "neustart", 1, 0, 0) == 0); /* nicht erlaubt */
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "test", 1, 0, 0) == 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 3, 55, 60) == 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 55, 0) == 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, -1, 60) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "neustart", 1, 0, 0, false) == 0); /* nicht erlaubt */
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "test", 1, 0, 0, false) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 3, 55, 60, false) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 55, 0, false) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, -1, 60, false) == 0);
   /* Grenzen wie die Firmware: 35–80 °C, 1 min bis 99:59 h */
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 34, 60) == 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 35, 60) > 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 80, 60) > 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 81, 60) == 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 50, 5999) > 0);
-  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 50, 6000) == 0);
-  PRUEFE(e1_protokoll_befehl(p, 8, "start", 1, 55, 240) == 0); /* Puffer zu klein */
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 34, 60, false) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 35, 60, false) > 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 80, 60, false) > 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 81, 60, false) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 50, 5999, false) > 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 50, 6000, false) == 0);
+  PRUEFE(e1_protokoll_befehl(p, 8, "start", 1, 55, 240, false) == 0); /* Puffer zu klein */
+  /* Start in °F (95–176) */
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 110, 240, true) > 0);
+  PRUEFE(!strcmp(p, "start 1 110f 240"));
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 94, 240, true) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 176, 240, true) > 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "start", 1, 177, 240, true) == 0);
+  PRUEFE(e1_protokoll_befehl(p, sizeof p, "stopp", 1, 0, 0, true) > 0 && !strcmp(p, "stopp 1"));
+}
+
+static void test_wlan(void) {
+  char p[48];
+  PRUEFE(e1_protokoll_wlan_befehl(p, sizeof p, "192.168.1.23", false) > 0 &&
+         !strcmp(p, "wlan 192.168.1.23"));
+  PRUEFE(e1_protokoll_wlan_befehl(p, sizeof p, "192.168.4.1", true) > 0 &&
+         !strcmp(p, "wlan hotspot 192.168.4.1"));
+  PRUEFE(e1_protokoll_wlan_befehl(p, sizeof p, "", false) > 0 && !strcmp(p, "wlan -"));
+  PRUEFE(e1_protokoll_wlan_befehl(p, sizeof p, NULL, true) > 0 && !strcmp(p, "wlan -"));
+  PRUEFE(e1_protokoll_wlan_befehl(p, sizeof p, "1.2.3.4\nstopp 1", false) == 0);
+  PRUEFE(e1_protokoll_wlan_befehl(p, sizeof p, "1234.123.123.123", false) == 0);
+  PRUEFE(e1_protokoll_wlan_befehl(p, 8, "192.168.1.23", false) == 0);
 }
 
 static void test_sprache(void) {
@@ -113,6 +133,17 @@ static void test_sprache(void) {
   PRUEFE(g.einst && g.silent && !g.box_erkennung && g.display_aus_min == 10 && g.fahrenheit);
   PRUEFE(g.vorgabe && g.vorgabe_soll_c100[0] == 5000 && g.vorgabe_min[0] == 360);
   PRUEFE(g.vorgabe_soll_c100[1] == 6500 && g.vorgabe_min[1] == 120);
+  PRUEFE(g.temp_schritt == 0 && g.zeit_schritt == 0); /* vor 0.21: nicht gemeldet */
+  /* ab 0.21: Temperatur- und Zeitschritt (optional, nur 1|5 bzw. 10|30) */
+  PRUEFE(e1_protokoll_geraet("@G sp=de si=0 be=1 da=0 fa=0 ts=5 zs=30 v1=5000,360 v2=5000,360",
+                             &g));
+  PRUEFE(g.einst && g.temp_schritt == 5 && g.zeit_schritt == 30);
+  PRUEFE(e1_protokoll_geraet("@G sp=de si=0 be=1 da=0 fa=0 ts=1 zs=10 v1=5000,360 v2=5000,360",
+                             &g));
+  PRUEFE(g.temp_schritt == 1 && g.zeit_schritt == 10);
+  PRUEFE(e1_protokoll_geraet("@G sp=de si=0 be=1 da=0 fa=0 ts=3 zs=20 v1=5000,360 v2=5000,360",
+                             &g));
+  PRUEFE(g.einst && g.temp_schritt == 0 && g.zeit_schritt == 0);
   PRUEFE(e1_protokoll_geraet("@G sp=de si=0 be=1 da=0 v1=5000,360 v2=x", &g));
   PRUEFE(!g.einst && !g.vorgabe); /* unvollständig: nicht verwenden */
   char b[40];
@@ -121,6 +152,12 @@ static void test_sprache(void) {
   PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "display", "30") > 0 &&
          !strcmp(b, "einstellung display 30"));
   PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "einheit", "f") > 0);
+  PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "tempschritt", "5") > 0 &&
+         !strcmp(b, "einstellung tempschritt 5"));
+  PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "tempschritt", "2") == 0);
+  PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "zeitschritt", "10") > 0 &&
+         !strcmp(b, "einstellung zeitschritt 10"));
+  PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "zeitschritt", "5") == 0);
   PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "display", "7") == 0);
   PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "box", "2") == 0);
   PRUEFE(e1_protokoll_einstellung_befehl(b, sizeof b, "einheit", "c;neustart") == 0);
@@ -144,6 +181,7 @@ int main(void) {
   test_status();
   test_antwort();
   test_befehl();
+  test_wlan();
   test_ereignis();
   printf("test_protokoll: %s\n", fehler ? "FEHLER" : "ok");
   return fehler != 0;

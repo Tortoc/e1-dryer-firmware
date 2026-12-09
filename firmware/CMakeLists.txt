@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.20)
-project(e1_firmware VERSION 0.20.3 LANGUAGES C)
+project(e1_firmware VERSION 0.21.0 LANGUAGES C)
 if(CMAKE_CROSSCOMPILING)
   enable_language(ASM)
 endif()

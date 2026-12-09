@@ -71,34 +71,55 @@ auch per USB-Stick.
 
 ## Bedienoberfläche
 
-Navigationsleiste links wie im Original, aber mit eigenen Elementen statt
-der Chitu-Grafiken. Startseite: Box 1 und Box 2 nebeneinander als Karten
-(Status, Ist, Soll, Feuchte, Restzeit h:m:s; Antippen öffnet das
-Einstellen-Overlay für diese Box), darunter Start, Pause und Stopp für beide Boxen – jede Taste
-fragt „Box 1 / Box 2 / Beide / Abbrechen“, wählbar ist nur, wofür die
+Eigene Elemente statt der Chitu-Grafiken, ohne Navigationsleiste.
+Startseite: Box 1 und Box 2 nebeneinander als Karten über die ganze Breite
+(oben Name und Status gleich groß – 20 px, in Sprachen mit zu langen
+Statustexten beide 14 px –, Ist, Soll, Feuchte, Restzeit h:m:s; langer Druck
+öffnet das Einstellen-Overlay für diese Box), darunter vier gleich breite Knöpfe:
+Start, Pause und Stopp für beide Boxen und rechts das Zahnrad (Seite
+System; dort sitzt an derselben Stelle Home zurück zur Startseite). Kurzes
+Antippen einer Karte wählt die Box aus (blauer Rahmen; erneut antippen hebt die
+Auswahl auf, die andere Karte wechselt sie; die Auswahl bleibt nach der
+Aktion bestehen). Kurz gedrückt wirken Start, Pause und Stopp dann direkt auf
+diese Box; ohne Auswahl, wenn die Aktion für sie nicht möglich ist, und bei
+langem Druck fragen sie „Box 1 / Box 2 / Beide“ (große Knöpfe, ✕ rechts oben
+bricht ab), wählbar ist nur, wofür die
 Aktion möglich ist (Start setzt pausierte Läufe fort; schlägt ein Start
-fehl, z. B. ohne Box, folgt ein Hinweis). Navigation: Start, Voreinstellungen, System. Einstellen-Overlay (über der
+fehl, z. B. ohne Box, folgt ein Hinweis). Einstellen-Overlay (über der
 Startseite, Titel „Box N“ mit ✕ = verwerfen; „Übernehmen“ setzt die Vorgabe
 dieser Box ohne Start und schließt;
-Temperatur 35–80 °C in 1-°C-Schritten, Stunden 0–99, Minuten in
-5-min-Schritten; große −/+-Knöpfe mit Wiederholung beim Gedrückthalten, weil
-der resistive Touch Wischgesten schlecht erkennt). Seiten: Voreinstellungen (eigene
-Richtwerte nach Hersteller-/Fachangaben, Materialien mit gleichen Werten in
-einer Zeile: PLA / PVA 50 °C · 6 h, PETG / TPU 60 °C · 6 h, ABS / ASA
-80 °C · 4 h, PA / PC 80 °C · 12 h; Antippen fragt „… übernehmen?“ mit Box 1 / Box 2 /
-Beide / Abbrechen und setzt die Werte als Vorgabe der gewählten Box(en),
-ohne zu starten, danach Startseite), System (Zahnrad, zwei Blätterseiten; das
-Zahnrad öffnet immer Seite 1): 1. Silent, Box-Erkennung ein/aus – Standard
-ein, Display aus nach nie/1/5/10/30 min – Standard nie (im Dunkeln weckt
-eine Berührung nur, ohne etwas auszulösen, eine neue Meldung weckt
-ebenfalls), Temperatureinheit °C/°F – Standard °C; 2. Sprache (DE, EN, FR,
+oben die Voreinstellung mit ‹ › (im Kreis, setzt Temperatur und Dauer; passen
+die Werte zu keiner Voreinstellung, steht dort „Benutzerdefiniert“;
+Voreinstellungen sind eigene Richtwerte nach Hersteller-/Fachangaben,
+Materialien mit gleichen Werten in einer Zeile: PLA / PVA 50 °C · 6 h,
+PETG / TPU 60 °C · 6 h, ABS / ASA 80 °C · 4 h, PA / PC 80 °C · 12 h);
+Temperatur 35–80 °C in 5- oder 1-°C-Schritten bzw. bei Anzeige in °F in
+10- oder 5-°F-Schritten (Einstellung Temperaturschritt, im Raster der
+Anzeige-Einheit, z. B. 47 → 50 bzw. 45, 103 °F → 110 bzw. 100), Dauer als eine Zeile
+h:mm in 30- oder 10-min-Schritten mit Übertrag (Einstellung Zeitschritt, im
+Raster: 6:00 → 6:30 → 7:00; mindestens ein Schritt, höchstens 99:30 bzw.
+99:50); große −/+-Knöpfe mit Wiederholung beim Gedrückthalten, weil
+der resistive Touch Wischgesten schlecht erkennt; Antippen eines Werts öffnet
+in derselben Tafel ein Tastenfeld 0–9 mit ⌫, ✓ und ✕: der alte Wert steht
+grau hinterlegt und wird von der ersten Ziffer ersetzt, ✓ nur im erlaubten
+Bereich (Temperatur in der Anzeige-Einheit, bei °F 95–176; Dauer bis vier
+Ziffern als h:mm, die letzten zwei sind die Minuten, 0:01–99:59; ein Wert
+außerhalb steht rot), ohne Schrittraster; der Wert gilt erst mit „Übernehmen“). Seite System (Zahnrad, drei Blätterseiten, unten ‹ 1/3 › und Home; das
+Zahnrad öffnet immer Seite 1): 1. Temperatureinheit °C/°F – Standard °C,
+Temperaturschritt fein/grob – Standard grob, d. h. 5 °C bzw. bei Anzeige in
+°F 10 °F (fein: 1 °C bzw. 5 °F; die Beschriftung folgt der Einheit; gilt
+auch für die Weboberfläche), Zeitschritt 10/30 min – Standard 30 min (gilt
+auch für die Weboberfläche); 2. Sprache (DE, EN, FR,
 ES, IT, PT, TR, CS, PL, UK, EL; in der vollen Variante zusätzlich ZH
-vereinfacht, JA, KO),
-Zeitformat 24 h/12 h – Standard 24 h, noch ohne Uhranzeige,
+vereinfacht, JA, KO), Display aus
+nach nie/1/5/10/30 min – Standard nie (im Dunkeln weckt eine Berührung nur,
+ohne etwas auszulösen, eine neue Meldung weckt ebenfalls), Silent,
+Box-Erkennung ein/aus – Standard ein; 3.
 Firmware-Update (der Hinweis nennt `E1_FW.BIN`, wenn der eigene Bootloader
 installiert ist – erkannt an dessen Kennblock bei `0x08000200` –, sonst
-`update.GZH`), Touch kalibrieren, Version/Lizenz (langer Druck:
-Diagnose).
+`update.GZH`), Touch kalibrieren, Adresse des WLAN-Moduls (vom Modul
+gemeldet, im Hotspot mit Vorsatz „Hotspot“, sonst „–“), Version/Lizenz
+(langer Druck: Diagnose).
 Dialoge: Fehler (muss quittiert werden), fertig („Die Heizung wurde
 abgeschaltet.“), Box während eines Laufs abgenommen („Box N: Nicht erkannt.
 Heizung wurde deaktiviert.“, OK; der Lauf ist beendet), Start nicht möglich,
@@ -254,8 +275,12 @@ auch dann nicht automatisch gelöscht.
   `neustart`, `bild` (Abbild im Flash gegen den Kennblock prüfen, für das
   WLAN-Modul), `sprache [<kürzel>]` (Display-Sprache lesen/setzen, z. B.
   `sprache fr`), `sprachen` (wählbare Kürzel), `einstellung [<name> <wert>]`
-  (Seite System: `silent`/`box` 0|1, `display` 0|1|5|10|30, `einheit` c|f;
-  gespeichert wie am Display), `version`, `hilfe`. Ein Start per Konsole
+  (Seite System: `silent`/`box` 0|1, `display` 0|1|5|10|30, `einheit` c|f,
+  `tempschritt` 1|5, `zeitschritt` 10|30;
+  gespeichert wie am Display), `wlan [hotspot] <IP>|-` (Adresse des
+  WLAN-Moduls für System, Seite 3; das Modul meldet sie alle 10 s, ohne
+  Meldung gilt sie nach 60 s als unbekannt; `wlan` allein zeigt sie),
+  `version`, `hilfe`. Ein Start per Konsole
   merkt Soll und Dauer als Vorgabe der Box. Kein Startbefehl: über die Konsole wird
   nie geheizt. Der Testmodus sperrt die Heizung, geht nur ohne laufende
   Trocknung und endet beim Start einer Trocknung oder nach 5 min ohne

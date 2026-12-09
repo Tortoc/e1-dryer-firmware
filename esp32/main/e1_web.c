@@ -87,6 +87,8 @@ static esp_err_t status(httpd_req_t *r) {
     cJSON_AddBoolToObject(e, "box_erkennung", g->box_erkennung);
     cJSON_AddNumberToObject(e, "display_aus", g->display_aus_min);
     cJSON_AddBoolToObject(e, "fahrenheit", g->fahrenheit);
+    if (g->temp_schritt) cJSON_AddNumberToObject(e, "temp_schritt", g->temp_schritt);
+    if (g->zeit_schritt) cJSON_AddNumberToObject(e, "zeit_schritt", g->zeit_schritt);
     if (g->vorgabe) {
       cJSON *v = cJSON_AddArrayToObject(e, "vorgabe");
       for (unsigned i = 0; i < E1_BOXEN; ++i) {
@@ -132,7 +134,8 @@ static esp_err_t sprache_setzen(httpd_req_t *r) {
 }
 
 /* {"name": "silent", "wert": "1"}: Einstellung der Seite System des
- * Trockners (silent|box 0|1, display 0|1|5|10|30, einheit c|f). */
+ * Trockners (silent|box 0|1, display 0|1|5|10|30, einheit c|f, tempschritt
+ * 1|5, zeitschritt 10|30). */
 static esp_err_t einstellung_setzen(httpd_req_t *r) {
   char puf[96], zeile[32], grund[64] = "ungültige Anfrage";
   cJSON *ein = rumpf_lesen(r, puf, sizeof puf) ? cJSON_Parse(puf) : NULL;
@@ -166,12 +169,15 @@ static esp_err_t befehl(httpd_req_t *r) {
   const cJSON *box = cJSON_GetObjectItem(ein, "box");
   const cJSON *temp = cJSON_GetObjectItem(ein, "temp");
   const cJSON *min = cJSON_GetObjectItem(ein, "min");
+  /* "einheit": "f" = temp in °F (Weboberfläche bei Anzeige in °F) */
+  const cJSON *einheit = cJSON_GetObjectItem(ein, "einheit");
+  const bool fahrenheit = cJSON_IsString(einheit) && !strcmp(einheit->valuestring, "f");
   char zeile[48], grund[64] = "ungültige Anfrage";
   bool ok = false;
   if (cJSON_IsString(b) && cJSON_IsNumber(box) &&
       e1_protokoll_befehl(zeile, sizeof zeile, b->valuestring, (unsigned)box->valueint,
                           cJSON_IsNumber(temp) ? temp->valueint : -1,
-                          cJSON_IsNumber(min) ? min->valueint : 0) > 0) {
+                          cJSON_IsNumber(min) ? min->valueint : 0, fahrenheit) > 0) {
     ok = e1_link_befehl(zeile, grund, sizeof grund);
   }
   cJSON_Delete(ein);

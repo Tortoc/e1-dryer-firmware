@@ -46,7 +46,7 @@ static void hilfe(void) {
             "  status | M105        Messwerte und Zustand beider Boxen\n"
             "  diag                 Hardware- und Sensordiagnose\n"
             "  touch                Touch-Rohwerte\n"
-            "  start 1|2 <°C> <min> Trocknung starten\n"
+            "  start 1|2 <°C> <min> Trocknung starten (°F: z. B. 110f)\n"
             "  pause 1|2 | weiter 1|2 | quittieren 1|2\n"
             "  stopp 1|2            Trocknung beenden\n"
             "  st                   Status maschinenlesbar (@S-Zeilen)\n"
@@ -56,8 +56,10 @@ static void hilfe(void) {
             "  sprache [<kürzel>]   Display-Sprache zeigen/wählen (de, en, fr …)\n"
             "  sprachen             wählbare Sprachen\n"
             "  einstellung [<name> <wert>]  silent 0|1, box 0|1,\n"
-            "                       display 0|1|5|10|30 (min), einheit c|f\n"
+            "                       display 0|1|5|10|30 (min), einheit c|f,\n"
+            "                       tempschritt 1|5 (°C), zeitschritt 10|30 (min)\n"
             "  bild                 Firmware im Flash prüfen (Länge, CRC)\n"
+            "  wlan [hotspot] <IP>|-  Adresse des WLAN-Moduls fürs Display\n"
             "  version | hilfe\n");
 }
 
@@ -97,13 +99,15 @@ static void status_maschine(const e1_app_t *a) {
   char z[160], t[12], f[12];
   /* Gerätezustand vor den Box-Zeilen (das WLAN-Modul liest bis zur letzten
    * Box-Zeile): Display-Sprache, Einstellungen der Seite System (Silent,
-   * Box-Erkennung, Display aus in min, Fahrenheit) und die Vorgaben je Box
-   * (Soll in 1/100 °C, Dauer in min), damit die Weboberfläche ihnen folgt:
-   * @G sp=de si=0 be=1 da=0 fa=0 v1=5000,360 v2=5000,360 */
-  lv_snprintf(z, sizeof z, "@G sp=%s si=%u be=%u da=%u fa=%u v1=%d,%u v2=%d,%u\n",
+   * Box-Erkennung, Display aus in min, Fahrenheit, Temperaturschritt in °C,
+   * Zeitschritt in min) und die Vorgaben je Box (Soll in 1/100 °C, Dauer in
+   * min), damit die Weboberfläche ihnen folgt:
+   * @G sp=de si=0 be=1 da=0 fa=0 ts=5 zs=30 v1=5000,360 v2=5000,360 */
+  lv_snprintf(z, sizeof z, "@G sp=%s si=%u be=%u da=%u fa=%u ts=%u zs=%u v1=%d,%u v2=%d,%u\n",
               e1_sprache_kuerzel(a->ui.sprache), a->ui.silent ? 1u : 0u,
               a->ui.box_erkennung ? 1u : 0u, (unsigned)a->ui.display_aus_min,
-              a->ui.fahrenheit ? 1u : 0u, (int)a->ui.vorgabe[0].soll_c100,
+              a->ui.fahrenheit ? 1u : 0u, (unsigned)a->ui.temp_schritt_c,
+              (unsigned)a->ui.zeit_schritt_min, (int)a->ui.vorgabe[0].soll_c100,
               (unsigned)a->ui.vorgabe[0].dauer_min, (int)a->ui.vorgabe[1].soll_c100,
               (unsigned)a->ui.vorgabe[1].dauer_min);
   schreiben(z);
@@ -151,10 +155,13 @@ static bool zahl(const char *w, uint32_t max, uint32_t *wert);
  * der Seite System (wie am Display, wird gespeichert). */
 static void einstellung(e1_app_t *a, const char *name, const char *wert) {
   if (!name) {
-    char z[80];
-    lv_snprintf(z, sizeof z, "Einstellungen: silent=%u box=%u display=%u einheit=%s\n",
+    char z[112];
+    lv_snprintf(z, sizeof z,
+                "Einstellungen: silent=%u box=%u display=%u einheit=%s tempschritt=%u "
+                "zeitschritt=%u\n",
                 a->ui.silent ? 1u : 0u, a->ui.box_erkennung ? 1u : 0u,
-                (unsigned)a->ui.display_aus_min, a->ui.fahrenheit ? "f" : "c");
+                (unsigned)a->ui.display_aus_min, a->ui.fahrenheit ? "f" : "c",
+                (unsigned)a->ui.temp_schritt_c, (unsigned)a->ui.zeit_schritt_min);
     schreiben(z);
     return;
   }
@@ -174,8 +181,15 @@ static void einstellung(e1_app_t *a, const char *name, const char *wert) {
     art = E1_UI_EINST_FAHRENHEIT;
     ok = wert && (!strcmp(wert, "c") || !strcmp(wert, "f"));
     v = ok && wert[0] == 'f';
+  } else if (!strcmp(name, "tempschritt")) {
+    art = E1_UI_EINST_TEMP_SCHRITT;
+    ok = zahl(wert, 5u, &v);
+  } else if (!strcmp(name, "zeitschritt")) {
+    art = E1_UI_EINST_ZEIT_SCHRITT;
+    ok = zahl(wert, 30u, &v);
   } else {
-    schreiben("Fehler: einstellung silent|box 0|1, display 0|1|5|10|30, einheit c|f\n");
+    schreiben("Fehler: einstellung silent|box 0|1, display 0|1|5|10|30, einheit c|f, "
+              "tempschritt 1|5, zeitschritt 10|30\n");
     return;
   }
   if (!ok) {
@@ -354,20 +368,31 @@ static void kammer_befehl(e1_app_t *a, const char *befehl, char *const w[4]) {
   }
   e1_kammer_t *km = &a->kammer[k];
   if (!strcmp(befehl, "start")) {
+    /* Temperatur in ganzen °C oder mit „f“ in °F („start 1 110f 240“, für
+     * die Weboberfläche bei Anzeige in °F; umgerechnet wie am Display) */
     uint32_t grad, minuten;
-    if (!zahl(w[2], 200u, &grad) || !zahl(w[3], 100000u, &minuten)) {
-      schreiben("Fehler: start 1|2 <\xC2\xB0" "C> <min>\n");
+    char t[8] = "";
+    const size_t l = w[2] ? strlen(w[2]) : 0u;
+    const bool fahrenheit = l >= 2u && l < sizeof t && w[2][l - 1u] == 'f';
+    if (w[2] && l < sizeof t) {
+      memcpy(t, w[2], l + 1u);
+      if (fahrenheit) t[l - 1u] = 0;
+    }
+    if (!zahl(t, fahrenheit ? 400u : 200u, &grad) || !zahl(w[3], 100000u, &minuten)) {
+      schreiben("Fehler: start 1|2 <\xC2\xB0" "C>|<\xC2\xB0" "F>f <min>\n");
       return;
     }
+    const int32_t soll =
+        fahrenheit ? e1_ui_fahrenheit_zu_c100((int32_t)grad) : (int32_t)grad * 100;
     if (a->ui.gebaut == E1_SEITE_DIAGNOSE) {
       schreiben("Fehler: Diagnose-Seite offen\n");
       return;
     }
-    const e1_ergebnis_t e = e1_kammer_starten(km, (int32_t)grad * 100, minuten);
+    const e1_ergebnis_t e = e1_kammer_starten(km, soll, minuten);
     /* Wie ein Start am Display: Werte als Vorgabe der Box merken (gespeichert,
      * am Display und in der Weboberfläche als nächste Vorgabe) */
     if (e == E1_ERG_OK) {
-      a->ui.vorgabe[k].soll_c100 = (int32_t)grad * 100;
+      a->ui.vorgabe[k].soll_c100 = soll;
       a->ui.vorgabe[k].dauer_min = minuten;
     }
     ergebnis(e);
@@ -413,6 +438,45 @@ static void ausgang(e1_app_t *a, const char *name, const char *w) {
     return;
   }
   schreiben("Fehler: ausgang PB10|PB12|PB13|PB14 an|aus\n");
+}
+
+/* Vier Zahlen 0–255 mit Punkten, z. B. 192.168.1.23 */
+static bool ip_gueltig(const char *t) {
+  unsigned teile = 0;
+  while (teile < 4u) {
+    unsigned wert = 0, ziffern = 0;
+    for (; *t >= '0' && *t <= '9' && ziffern < 4u; ++t, ++ziffern) {
+      wert = wert * 10u + (unsigned)(*t - '0');
+    }
+    if (ziffern == 0u || ziffern > 3u || wert > 255u) return false;
+    ++teile;
+    if (teile < 4u && *t++ != '.') return false;
+  }
+  return *t == 0;
+}
+
+/* Das WLAN-Modul meldet seine Adresse („wlan 192.168.1.23“, „wlan hotspot
+ * 192.168.4.1“, „wlan -“) für System, Seite 3; ohne Meldung für
+ * E1_KONSOLE_WLAN_MS gilt sie wieder als unbekannt. */
+static void wlan(e1_app_t *a, char *const w[4], uint32_t jetzt) {
+  const bool hotspot = w[1] && !strcmp(w[1], "hotspot");
+  const char *adr = hotspot ? w[2] : w[1];
+  if (!adr) {
+    schreiben("WLAN: ");
+    schreiben(a->ui.wlan[0] ? a->ui.wlan : "-");
+    schreiben(a->ui.wlan_hotspot ? " (Hotspot)\n" : "\n");
+    return;
+  }
+  if (!strcmp(adr, "-") && !hotspot) {
+    adr = "";
+  } else if (!ip_gueltig(adr)) {
+    schreiben("Fehler: wlan [hotspot] <IP>|-\n");
+    return;
+  }
+  e1_ui_wlan_setzen(&a->ui, adr, hotspot);
+  a->wlan_bekannt = true;
+  a->wlan_ms = jetzt;
+  schreiben("ok\n");
 }
 
 void e1_konsole_befehl(e1_app_t *a, const char *zeile, uint32_t jetzt) {
@@ -469,6 +533,8 @@ void e1_konsole_befehl(e1_app_t *a, const char *zeile, uint32_t jetzt) {
     sprachen(a);
   } else if (!strcmp(w[0], "einstellung")) {
     einstellung(a, w[1], w[2]);
+  } else if (!strcmp(w[0], "wlan")) {
+    wlan(a, w, jetzt);
   } else if (!strcmp(w[0], "bild")) {
     /* Für das WLAN-Modul nach dem Installieren: "Bild: ok <Länge> <CRC>" */
     e1_kennblock_t kb;
@@ -574,6 +640,10 @@ static void ereignisse_melden(e1_app_t *a) {
 
 void e1_konsole_zyklus(e1_app_t *a, uint32_t jetzt) {
   ereignisse_melden(a);
+  if (a->wlan_bekannt && jetzt - a->wlan_ms >= E1_KONSOLE_WLAN_MS) {
+    a->wlan_bekannt = false; /* Modul fehlt oder schweigt */
+    e1_ui_wlan_setzen(&a->ui, NULL, false);
+  }
   if (!a->testmodus) return;
   if (laeuft(a)) {
     test_beenden(a, " (Trocknung gestartet)");

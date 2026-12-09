@@ -31,15 +31,14 @@ typedef enum {
   T_FEUCHTE,
   T_RESTZEIT,
   T_TEMPERATUR,
-  T_STUNDEN,
-  T_MINUTEN,
-  T_VOREINSTELLUNGEN,
+  T_DAUER,
+  T_EIGENE_WERTE,
+  T_WLAN,
   T_SYSTEM,
   T_SPRACHE,
   T_EINHEIT,
   T_INFO,
   T_BOX_ERKENNUNG,
-  T_ZEITFORMAT,
   T_EIN,
   T_AUS,
   T_STARTEN,
@@ -59,7 +58,6 @@ typedef enum {
   T_STOPP_FRAGE,
   T_START_FRAGE,
   T_PAUSE_FRAGE,
-  T_PRESET_FRAGE, /* mit %s = Name der Voreinstellung */
   T_BEIDE,
   T_TROCKNUNG_FERTIG,
   T_TROCKNUNG_FERTIG_TEXT,
@@ -85,6 +83,8 @@ typedef enum {
   T_NEUSTART,
   T_ABBRECHEN,
   T_UPDATE_GESPERRT,
+  T_TEMP_SCHRITT,
+  T_ZEIT_SCHRITT,
   T_TEXTE
 } e1_text_t;
 

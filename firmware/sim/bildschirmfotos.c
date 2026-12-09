@@ -46,6 +46,10 @@ int main(int argc, char **argv) {
   s.app.ui.vorgabe[0].soll_c100 = 6000;
   e1_szenario_laufen(&s, 40u * 60000u);
   fehler |= foto(o, "02_start_trocknet");
+  /* Box 1 kurz angetippt: ausgewählt (Start/Pause/Stopp wirken direkt) */
+  lv_obj_send_event(s.app.ui.tab[0], LV_EVENT_CLICKED, NULL);
+  fehler |= foto(o, "24_start_auswahl");
+  lv_obj_send_event(s.app.ui.tab[0], LV_EVENT_CLICKED, NULL);
   /* Stopp-Dialog: Box 1 läuft, Box 2 nicht */
   lv_obj_send_event(s.app.ui.knopf_stopp, LV_EVENT_CLICKED, NULL);
   e1_kopflos_zeit(1);
@@ -63,17 +67,29 @@ int main(int argc, char **argv) {
   e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_START);
   e1_ui_einstellen_oeffnen(&s.app.ui, 0);
   fehler |= foto(o, "04_einstellen");
+  /* Wert geändert: Voreinstellung zeigt „Benutzerdefiniert“ */
+  lv_obj_send_event(s.app.ui.minus[0], LV_EVENT_SHORT_CLICKED, NULL);
+  fehler |= foto(o, "23_einstellen_eigene");
+  lv_obj_send_event(s.app.ui.plus[0], LV_EVENT_SHORT_CLICKED, NULL);
+  /* Tastenfeld: Temperatur antippen (alter Wert grau), dann 6 eingeben */
+  lv_obj_send_event(s.app.ui.wert[0], LV_EVENT_CLICKED, NULL);
+  e1_kopflos_zeit(1);
+  fehler |= foto(o, "19_tastenfeld");
+  lv_obj_send_event(s.app.ui.tf_ziffer[6], LV_EVENT_CLICKED, NULL);
+  fehler |= foto(o, "20_tastenfeld_eingabe");
+  lv_obj_send_event(s.app.ui.tf_abbrechen, LV_EVENT_CLICKED, NULL);
+  e1_kopflos_zeit(1);
+  lv_obj_send_event(s.app.ui.wert[1], LV_EVENT_CLICKED, NULL); /* Dauer als h:mm */
+  e1_kopflos_zeit(1);
+  lv_obj_send_event(s.app.ui.tf_ziffer[4], LV_EVENT_CLICKED, NULL);
+  lv_obj_send_event(s.app.ui.tf_ziffer[3], LV_EVENT_CLICKED, NULL);
+  lv_obj_send_event(s.app.ui.tf_ziffer[0], LV_EVENT_CLICKED, NULL);
+  fehler |= foto(o, "21_tastenfeld_dauer");
+  lv_obj_send_event(s.app.ui.tf_abbrechen, LV_EVENT_CLICKED, NULL);
+  e1_kopflos_zeit(1);
   e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_START);
   lv_obj_send_event(lv_obj_get_child(lv_obj_get_child(lv_obj_get_child(s.app.ui.einstellen_ebene, 0), 0), 1),
                     LV_EVENT_CLICKED, NULL); /* ✕ */
-  e1_kopflos_zeit(1);
-  e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_VOREINSTELLUNGEN);
-  fehler |= foto(o, "05_voreinstellungen");
-  /* Voreinstellung antippen: Auswahl Box 1 / Box 2 / Beide (längster Name) */
-  lv_obj_send_event(s.app.ui.vor_zeile[3], LV_EVENT_CLICKED, NULL);
-  e1_kopflos_zeit(1);
-  fehler |= foto(o, "14_dialog_preset");
-  lv_obj_send_event(s.app.ui.dialog_knopf[0], LV_EVENT_CLICKED, NULL); /* Abbrechen */
   e1_kopflos_zeit(1);
   s.app.ui.system_seite = 0;
   e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
@@ -81,6 +97,10 @@ int main(int argc, char **argv) {
   s.app.ui.system_seite = 1;
   e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
   fehler |= foto(o, "06_system_2");
+  e1_ui_wlan_setzen(&s.app.ui, "192.168.1.23", false); /* Beispieladresse */
+  s.app.ui.system_seite = 2;
+  e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
+  fehler |= foto(o, "06_system_3");
   e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_DIAGNOSE);
   e1_szenario_laufen(&s, 400);
   fehler |= foto(o, "12_diagnose");
@@ -125,6 +145,10 @@ int main(int argc, char **argv) {
   e1_ui_sprache_setzen(&s.app.ui, E1_SPRACHE_EN);
   e1_ui_fahrenheit_setzen(&s.app.ui, true);
   fehler |= foto(o, "09_start_englisch_fahrenheit");
+  s.app.ui.system_seite = 0;
+  e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
+  fehler |= foto(o, "22_system_fahrenheit");
+  e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_START);
 
   e1_ui_sprache_setzen(&s.app.ui, E1_SPRACHE_FR);
   e1_ui_fahrenheit_setzen(&s.app.ui, false);
@@ -160,6 +184,10 @@ int main(int argc, char **argv) {
     s.app.ui.system_seite = 1;
     e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
     snprintf(name, sizeof name, "sprache_%u_system2", sprache);
+    fehler |= foto(o, name);
+    s.app.ui.system_seite = 2;
+    e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
+    snprintf(name, sizeof name, "sprache_%u_system3", sprache);
     fehler |= foto(o, name);
     lv_obj_send_event(s.app.ui.knopf_update, LV_EVENT_CLICKED, NULL);
     e1_kopflos_zeit(1);

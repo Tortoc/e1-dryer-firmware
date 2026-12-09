@@ -46,7 +46,8 @@ Einbau und Inbetriebnahme Schritt für Schritt: Wiki-Seite
   beiden Boxen (ohne Scrollen), oben rechts Trockner-Verbindung, WLAN-Zustand
   und IP-Adresse; Zahnrad oben rechts → Einstellungen als
   Modal über der Startseite, Seitenleiste WLAN, Home Assistant, Sprache,
-  System (Silent, Box-Erkennung, Display aus, °C/°F wie am Display), Firmware
+  System (Reihenfolge wie am Display: °C/°F, Temperatur- und Zeitschritt,
+  Display aus, Silent, Box-Erkennung), Firmware
   (WLAN-Modul, Trockner, Backup, Bootloader); auf schmalen Bildschirmen nur
   Symbole wie am Display. Adresse `#einstellungen/<seite>`, Esc/×/Klick
   daneben schließt. Status alle 0,5 s. Fortschrittsbalken je Abschnitt
@@ -101,7 +102,9 @@ STM32-Seite (`firmware/app/e1_konsole.c`, USART1 115200 8N1):
 
 * **Befehle** (Test `test_konsole_maschine`) mit
   denselben Prüfungen wie die Oberfläche (Box, gültige Messung, Grenzen):
-  `start 1|2 <°C> <min>`, `pause 1|2`, `weiter 1|2`, `stopp 1|2`,
+  `start 1|2 <°C> <min>` (ab 0.21.0 auch in °F: `start 1 110f 240`,
+  umgerechnet wie am Display; die Weboberfläche nutzt das bei Anzeige in
+  °F, Web-API `"einheit":"f"`), `pause 1|2`, `weiter 1|2`, `stopp 1|2`,
   `quittieren 1|2`. Antwort `ok` oder `Fehler: <Grund>` (`keine Box`,
   `Sensor`, `Parameter`, `Zustand`, `Diagnose-Seite offen`, Syntax;
   `Empfangsfehler`, wenn beim Empfang Zeichen verloren gingen – die Zeile
@@ -111,16 +114,25 @@ STM32-Seite (`firmware/app/e1_konsole.c`, USART1 115200 8N1):
   (`z` Zustand, `f` Fehlercode, Temperatur/Feuchte in 1/100 oder `-`, `rest`
   in s, `p` Heizleistung in Promille, `l` Lüfter in %, `kl` Kühlkörper-Lüfter).
   Davor eine Gerätezeile
-  `@G sp=de si=0 be=1 da=0 fa=0 v1=5000,360 v2=5000,360`: Display-Sprache
+  `@G sp=de si=0 be=1 da=0 fa=0 ts=5 zs=30 v1=5000,360 v2=5000,360`: Display-Sprache
   (ab 0.19.0), ab 0.20.0 auch Silent, Box-Erkennung, Display aus (min),
-  Fahrenheit und die Vorgabe je Box (Soll in 1/100 °C, Dauer in min).
+  Fahrenheit und die Vorgabe je Box (Soll in 1/100 °C, Dauer in min), ab
+  0.21.0 der Temperaturschritt `ts` (1 = fein: 1 °C bzw. 5 °F, 5 = grob:
+  5 °C bzw. 10 °F) und der Zeitschritt `zs` in min (10|30); fehlen sie, rechnet die Weboberfläche wie bisher mit 5 °C und
+  30 min und sperrt die Auswahl.
 * Einstellungen der Seite System (ab 0.20.0): `einstellung` →
-  `Einstellungen: silent=0 box=1 display=0 einheit=c`,
+  `Einstellungen: silent=0 box=1 display=0 einheit=c tempschritt=5 zeitschritt=30`,
   `einstellung silent|box 0|1`, `einstellung display 0|1|5|10|30`,
-  `einstellung einheit c|f` → `ok` bzw. `Fehler: …`. Web-API:
+  `einstellung einheit c|f`, ab 0.21.0 `einstellung tempschritt 1|5` und
+  `einstellung zeitschritt 10|30` → `ok` bzw. `Fehler: …`. Web-API:
   `POST /api/einstellung {"name":"silent","wert":"1"}`, `/api/status`
   meldet `geraet` (`null` bei älterer Firmware). Ein Start per Konsole
   (Weboberfläche, MQTT) merkt die Werte wie am Display als Vorgabe der Box.
+* Adresse fürs Display (ab 0.21.0): Der ESP meldet alle 10 s und bei jeder
+  Änderung `wlan <ip>`, im Hotspot `wlan hotspot <ip>`, ohne beides
+  `wlan -` → `ok`. Der Trockner zeigt sie auf System, Seite 3, und vergisst
+  sie nach 60 s ohne Meldung. Lehnt eine ältere Firmware ab, versucht es
+  der ESP erst nach einer Minute wieder.
 * Sprache (ab 0.19.0): `sprachen` → `Sprachen: de en fr …` (wählbare
   Kürzel), `sprache <kürzel>` → `ok` bzw. `Fehler: Sprache nicht verfuegbar`.
   Web-API: `GET /api/sprachen`, `POST /api/sprache {"sprache":"fr"}`,

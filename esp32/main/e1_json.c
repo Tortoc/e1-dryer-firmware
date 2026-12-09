@@ -25,6 +25,7 @@ char *e1_json_status(void) {
       cJSON_AddNullToObject(o, "rf");
     }
     cJSON_AddNumberToObject(o, "rest_min", (b->rest_s + 59u) / 60u);
+    cJSON_AddNumberToObject(o, "rest_s", b->rest_s); /* Weboberfläche: h:mm:ss */
     cJSON_AddNumberToObject(o, "leistung", b->leistung_promille / 10.0);
     cJSON_AddNumberToObject(o, "luefter", b->luefter);
     cJSON_AddBoolToObject(o, "box", b->box);

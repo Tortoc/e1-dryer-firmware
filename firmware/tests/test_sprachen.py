@@ -20,7 +20,7 @@ for sprache in sprachen:
     for key, literal in werte:
         wert = ast.literal_eval(literal)
         assert wert, f'{sprache}: {key} ist leer'
-        assert wert.count('%s') == (1 if key in ('T_PRESET_FRAGE', 'T_UPDATE_TEXT') else 0), (sprache, key)
+        assert wert.count('%s') == (1 if key == 'T_UPDATE_TEXT' else 0), (sprache, key)
         zeichen.update(ord(c) for c in wert)
 zeichen.update(ord(c) for c in 'DeutschEnglishFrançaisEspañolItalianoPortuguêsTürkçeČeštinaPolskiУкраїнськаΕλληνικά')
 zeichen.update(ord(c) for c in '简体中文日本語한국어')

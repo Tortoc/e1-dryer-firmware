@@ -68,7 +68,7 @@ static void test_echtes_paket(void) {
   for (unsigned i = 0; i < E1_SPRACHEN_PAKET; ++i) {
     PRUEFE(e1_sprachpaket_laden(&p, (uint16_t)i, block, sizeof block, t, T_TEXTE));
     PRUEFE(strcmp(t[T_KEINE_MESSUNG], "--") == 0);
-    PRUEFE(strstr(t[T_PRESET_FRAGE], "%s") != NULL);
+    PRUEFE(strstr(t[T_UPDATE_TEXT], "%s") != NULL);
   }
   PRUEFE(e1_sprachpaket_laden(&p, E1_SPRACHE_UK, block, sizeof block, t, T_TEXTE));
   PRUEFE(strcmp(t[T_FEHLER], "Помилка") == 0);

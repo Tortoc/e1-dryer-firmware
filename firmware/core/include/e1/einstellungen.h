@@ -30,10 +30,13 @@ typedef struct {
 typedef struct {
   uint8_t sprache;          /* Sprachindex, siehe ui/e1_texte.h */
   bool fahrenheit;          /* Standard: Celsius */
-  bool zeit_12h;            /* Standard: 24 h */
   bool box_erkennung;       /* Standard: ein */
   bool silent;              /* Lüfter 70 % statt 100 % */
   uint8_t display_aus_min;  /* Standard: 0 = nie; sonst e1_einst_display_aus_min */
+  /* −/+ der Solltemperatur: 1 = fein (1 °C bzw. 5 °F bei Anzeige in °F),
+   * 5 = grob (5 °C bzw. 10 °F, Standard) */
+  uint8_t temp_schritt_c;
+  uint8_t zeit_schritt_min; /* −/+ der Minuten: 10 oder 30 min (Standard) */
   e1_vorgabe_t vorgabe[E1_EINST_KAMMERN];
   bool touch_kalibriert;
   e1_touch_kal_t touch;
