@@ -23,6 +23,7 @@ cmake --build "$dir/build/arm"
 python3 -I "$dir/werkzeuge/test_log_dekodieren.py"
 python3 -I "$dir/werkzeuge/test_gzh_packen.py"
 python3 -I "$dir/werkzeuge/test_kennblock.py"
+python3 -I "$dir/werkzeuge/test_sbom.py"
 # Lizenzköpfe/Originaldateien (nur Git-verfolgte Dateien; Befund bei Fehler)
 if python3 -I "$dir/werkzeuge/veroeffentlichung_pruefen.py" >"$dir/build/veroeffentlichung.txt"; then
   echo "veroeffentlichung_pruefen: ok"

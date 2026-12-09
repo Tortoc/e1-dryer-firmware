@@ -36,6 +36,7 @@ Protokolle: `hardware/PINBELEGUNG.md`.
 | `werkzeuge/qemu_startprobe.sh` | Startprobe in QEMU (`netduinoplus2`): direkt und hinter einem Ersatz-Bootloader mit `CPSID i`; prüft Start, Hauptschleife und Konsole (braucht `qemu-system-arm`, läuft in `test.sh` mit, falls vorhanden) |
 | `werkzeuge/veroeffentlichung_pruefen.py` | Vor einer Veröffentlichung: SPDX-Köpfe, Originaldateien, Verdacht auf Chitu-Ableitungen, Herkunft von Bildern (läuft in `test.sh` mit) |
 | `boot/` | Eigener Bootloader (ersetzt den Chitu-Bootloader, `boot/README.md`) |
+| `werkzeuge/sbom_erzeugen.py` | SBOM `sbom.cdx.json` (CycloneDX 1.6) erzeugen: Submodule, Schriften, ESP-IDF-Bibliotheken, Toolchain-Laufzeit; braucht ausgecheckte Submodule und das gebaute WLAN-Modul. `test_sbom.py` (in `test.sh`) prüft Version und Submodul-Commits der eingecheckten Datei |
 | `werkzeuge/kennblock.py` | Kennblock (Länge, CRC) nach dem Bauen setzen bzw. prüfen |
 | `werkzeuge/gzh_packen.py` | Eigene Firmware ins Chitu-Updateformat `update.GZH` verpacken (für den USB-Stick-Weg über den Original-Bootloader) |
 | `tests/` | Host-Tests inkl. thermischer Ersatzkammer (`test_kammer.c`) |

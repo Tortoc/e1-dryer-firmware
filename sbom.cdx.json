@@ -1,0 +1,574 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:e8808272-13b6-5a58-9c4b-d65cb7f858f6",
+  "version": 1,
+  "metadata": {
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "sbom_erzeugen.py",
+          "description": "firmware/werkzeuge/sbom_erzeugen.py"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "e1-dryer-firmware",
+      "name": "e1-dryer-firmware",
+      "version": "0.21.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "description": "Open-source replacement firmware for the Chitu E1 filament dryer and its WiFi module",
+      "purl": "pkg:github/Tortoc/e1-dryer-firmware@v0.21.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/Tortoc/e1-dryer-firmware.git"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/Tortoc/e1-dryer-firmware"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "firmware",
+      "bom-ref": "firmware:e1_firmware",
+      "name": "e1_firmware",
+      "version": "0.21.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "description": "Dryer firmware, STM32F401 (full and compact variants)"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "firmware:e1_bootloader",
+      "name": "e1_bootloader",
+      "version": "0.21.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "description": "Own bootloader with USB-stick update (not in the release, not tested on a device)"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "firmware:e1_wlan",
+      "name": "e1_wlan",
+      "version": "0.21.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "description": "WiFi module firmware, ESP32-S3"
+    },
+    {
+      "type": "library",
+      "bom-ref": "submodule:CMSIS_6",
+      "name": "CMSIS_6",
+      "version": "v6.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "description": "CMSIS-Core headers",
+      "purl": "pkg:github/ARM-software/CMSIS_6@af1b110e46a1720349f6f125e386e126767699bd",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/ARM-software/CMSIS_6.git"
+        }
+      ],
+      "properties": [
+        {
+          "name": "e1:commit",
+          "value": "af1b110e46a1720349f6f125e386e126767699bd"
+        },
+        {
+          "name": "e1:path",
+          "value": "firmware/third_party/CMSIS_6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "submodule:cmsis-device-f4",
+      "name": "cmsis-device-f4",
+      "version": "v2.6.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "description": "STM32F4 device files (startup code, system clock)",
+      "purl": "pkg:github/STMicroelectronics/cmsis-device-f4@0fa0e489e053fa1ca7790bb40b4d76458f64c55d",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/STMicroelectronics/cmsis-device-f4.git"
+        }
+      ],
+      "properties": [
+        {
+          "name": "e1:commit",
+          "value": "0fa0e489e053fa1ca7790bb40b4d76458f64c55d"
+        },
+        {
+          "name": "e1:path",
+          "value": "firmware/third_party/cmsis-device-f4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "submodule:fatfs",
+      "name": "fatfs",
+      "version": "r0.16_stm32cube_20260904",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "description": "FAT file system (own bootloader)",
+      "purl": "pkg:github/STMicroelectronics/stm32_mw_fatfs@dd9126e957ae841a13ccbe2115d39a1fb7414126",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/STMicroelectronics/stm32_mw_fatfs.git"
+        }
+      ],
+      "properties": [
+        {
+          "name": "e1:commit",
+          "value": "dd9126e957ae841a13ccbe2115d39a1fb7414126"
+        },
+        {
+          "name": "e1:path",
+          "value": "firmware/third_party/fatfs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "submodule:lvgl",
+      "name": "lvgl",
+      "version": "v9.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "description": "Graphics library for the display",
+      "purl": "pkg:github/lvgl/lvgl@80ca777e37a2b176770726a02e07a6fb79ef0b39",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/lvgl/lvgl.git"
+        }
+      ],
+      "properties": [
+        {
+          "name": "e1:commit",
+          "value": "80ca777e37a2b176770726a02e07a6fb79ef0b39"
+        },
+        {
+          "name": "e1:path",
+          "value": "firmware/third_party/lvgl"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "submodule:stm32f4xx-hal-driver",
+      "name": "stm32f4xx-hal-driver",
+      "version": "v1.8.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "description": "STM32F4 LL headers",
+      "purl": "pkg:github/STMicroelectronics/stm32f4xx-hal-driver@6ef30cf0ef6cc29ad518f37b9e6de89b6b815f90",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/STMicroelectronics/stm32f4xx-hal-driver.git"
+        }
+      ],
+      "properties": [
+        {
+          "name": "e1:commit",
+          "value": "6ef30cf0ef6cc29ad518f37b9e6de89b6b815f90"
+        },
+        {
+          "name": "e1:path",
+          "value": "firmware/third_party/stm32f4xx-hal-driver"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "submodule:tinyusb",
+      "name": "tinyusb",
+      "version": "0.21.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "description": "USB host stack (own bootloader)",
+      "purl": "pkg:github/hathach/tinyusb@dae3f9a366bfcddbf9dcf1b48d7500286a849539",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/hathach/tinyusb.git"
+        }
+      ],
+      "properties": [
+        {
+          "name": "e1:commit",
+          "value": "dae3f9a366bfcddbf9dcf1b48d7500286a849539"
+        },
+        {
+          "name": "e1:path",
+          "value": "firmware/third_party/tinyusb"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "font:montserrat",
+      "name": "Montserrat",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "description": "Subset from lvgl/scripts/generators/built_in_font",
+      "properties": [
+        {
+          "name": "e1:license-file",
+          "value": "firmware/ui/schriften/lizenzen/Montserrat-OFL.txt"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "font:source-han-sans-sc",
+      "name": "Source Han Sans SC",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "description": "Subset from lvgl/scripts/generators/built_in_font",
+      "properties": [
+        {
+          "name": "e1:license-file",
+          "value": "firmware/ui/schriften/lizenzen/SourceHanSans-OFL.txt"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "font:font-awesome-5-free",
+      "name": "Font Awesome 5 Free",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "description": "Subset from lvgl/scripts/generators/built_in_font",
+      "properties": [
+        {
+          "name": "e1:license-file",
+          "value": "firmware/ui/schriften/lizenzen/FontAwesome5-LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "font:dejavu-sans",
+      "name": "DejaVu Sans",
+      "licenses": [
+        {
+          "license": {
+            "id": "Bitstream-Vera"
+          }
+        }
+      ],
+      "description": "Subset from lvgl/scripts/generators/built_in_font",
+      "properties": [
+        {
+          "name": "e1:license-file",
+          "value": "firmware/ui/schriften/lizenzen/DejaVu-LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "arm:newlib-nano",
+      "name": "newlib-nano (ARM-Toolchain)",
+      "version": "4.6.0",
+      "description": "C library, BSD-style per-file licenses"
+    },
+    {
+      "type": "library",
+      "bom-ref": "arm:libgcc",
+      "name": "libgcc (ARM-Toolchain)",
+      "version": "16.2.0",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later WITH GCC-exception-3.1"
+        }
+      ],
+      "description": "GCC runtime"
+    },
+    {
+      "type": "framework",
+      "bom-ref": "esp:esp-idf",
+      "name": "ESP-IDF",
+      "version": "v5.5.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "description": "Espressif IoT Development Framework (target esp32s3)",
+      "purl": "pkg:github/espressif/esp-idf@v5.5.3",
+      "cpe": "cpe:2.3:a:espressif:esp-idf:5.5.3:*:*:*:*:*:*:*",
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "esp:freertos",
+          "name": "FreeRTOS-Kernel (ESP-IDF)",
+          "version": "10.5.1",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "description": "Real-time kernel, ESP-IDF port"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:lwip",
+          "name": "lwIP (ESP-IDF)",
+          "version": "2.2.0",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSD-3-Clause"
+              }
+            }
+          ],
+          "description": "TCP/IP stack, Espressif fork",
+          "cpe": "cpe:2.3:a:lwip_project:lwip:2.2.0:*:*:*:*:*:*:*"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:mbedtls",
+          "name": "Mbed TLS (ESP-IDF)",
+          "version": "3.6.5",
+          "licenses": [
+            {
+              "expression": "Apache-2.0 OR GPL-2.0-or-later"
+            }
+          ],
+          "description": "Cryptography (WPA, hashes), Espressif fork",
+          "cpe": "cpe:2.3:a:arm:mbed_tls:3.6.5:*:*:*:*:*:*:*"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:cjson",
+          "name": "cJSON",
+          "version": "1.7.19",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "description": "JSON for the web API and MQTT",
+          "cpe": "cpe:2.3:a:cjson_project:cjson:1.7.19:*:*:*:*:*:*:*"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:esp-mqtt",
+          "name": "esp-mqtt",
+          "licenses": [
+            {
+              "license": {
+                "id": "Apache-2.0"
+              }
+            }
+          ],
+          "description": "MQTT client",
+          "purl": "pkg:github/espressif/esp-mqtt@6af4446a48ea7fa54948edc4e62277ed70abb6e1"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:http_parser",
+          "name": "http_parser",
+          "version": "2.7.0",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "description": "HTTP parser of the web server"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:wpa_supplicant",
+          "name": "wpa_supplicant (ESP-IDF)",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSD-3-Clause"
+              }
+            }
+          ],
+          "description": "WPA/WPA2/WPA3 (part of ESP-IDF v5.5.3)"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:wifi-libraries",
+          "name": "Espressif Wi-Fi/PHY libraries",
+          "licenses": [
+            {
+              "license": {
+                "id": "Apache-2.0"
+              }
+            }
+          ],
+          "description": "Binary libraries (net80211, pp, phy, coex) from ESP-IDF v5.5.3"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:newlib",
+          "name": "newlib (Xtensa-Toolchain)",
+          "version": "4.3.0",
+          "description": "C library, BSD-style per-file licenses"
+        },
+        {
+          "type": "library",
+          "bom-ref": "esp:gcc-runtime",
+          "name": "libgcc, libstdc++ (Xtensa-Toolchain)",
+          "version": "14.2.0",
+          "licenses": [
+            {
+              "expression": "GPL-3.0-or-later WITH GCC-exception-3.1"
+            }
+          ],
+          "description": "GCC runtime, esp-14.2.0_20251107"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "e1-dryer-firmware",
+      "dependsOn": [
+        "firmware:e1_firmware",
+        "firmware:e1_bootloader",
+        "firmware:e1_wlan"
+      ]
+    },
+    {
+      "ref": "firmware:e1_firmware",
+      "dependsOn": [
+        "arm:libgcc",
+        "arm:newlib-nano",
+        "font:dejavu-sans",
+        "font:font-awesome-5-free",
+        "font:montserrat",
+        "font:source-han-sans-sc",
+        "submodule:CMSIS_6",
+        "submodule:cmsis-device-f4",
+        "submodule:lvgl",
+        "submodule:stm32f4xx-hal-driver"
+      ]
+    },
+    {
+      "ref": "firmware:e1_bootloader",
+      "dependsOn": [
+        "arm:libgcc",
+        "arm:newlib-nano",
+        "submodule:CMSIS_6",
+        "submodule:cmsis-device-f4",
+        "submodule:fatfs",
+        "submodule:stm32f4xx-hal-driver",
+        "submodule:tinyusb"
+      ]
+    },
+    {
+      "ref": "firmware:e1_wlan",
+      "dependsOn": [
+        "esp:esp-idf",
+        "font:montserrat"
+      ]
+    },
+    {
+      "ref": "esp:esp-idf",
+      "dependsOn": [
+        "esp:freertos",
+        "esp:lwip",
+        "esp:mbedtls",
+        "esp:cjson",
+        "esp:esp-mqtt",
+        "esp:http_parser",
+        "esp:wpa_supplicant",
+        "esp:wifi-libraries",
+        "esp:newlib",
+        "esp:gcc-runtime"
+      ]
+    }
+  ]
+}

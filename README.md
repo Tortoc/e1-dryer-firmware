@@ -135,6 +135,9 @@ Copyright © the e1-dryer-firmware authors. Licensed under the
 **GNU General Public License v3.0 or later** ([`LICENSE`](LICENSE)); every
 source file carries an `SPDX-License-Identifier`.
 
+A software bill of materials of the released binaries (CycloneDX 1.6) is in
+[`sbom.cdx.json`](sbom.cdx.json) and attached to each release.
+
 Third-party components keep their own licenses:
 
 | Component | License |
