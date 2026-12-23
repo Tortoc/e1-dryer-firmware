@@ -531,7 +531,7 @@ static void test_sprache_fr(void) {
   e1_szenario_neustart(&s, "test");
   PRUEFE_GLEICH(s.app.ui.sprache, E1_SPRACHE_FR);
   PRUEFE(strcmp(lv_label_get_text(s.app.ui.tab_status[0]), "Prêt") == 0);
-  for (int i = 0; i < T_TEXTE; ++i) PRUEFE(strcmp(e1_text(E1_SPRACHE_FR, i), "?") != 0);
+  for (int i = 0; i < T_TEXTE; ++i) PRUEFE(strcmp(e1_text(E1_SPRACHE_FR, (e1_text_t)i), "?") != 0);
 }
 
 static void test_weitere_sprachen(void) {

@@ -131,9 +131,12 @@ int main(int argc, char **argv) {
     if (taste(k, SDL_SCANCODE_H, &vorher[4])) e1_sim.ersatz[0].heizung_defekt = !e1_sim.ersatz[0].heizung_defekt;
     if (taste(k, SDL_SCANCODE_J, &vorher[5])) e1_sim.ersatz[1].heizung_defekt = !e1_sim.ersatz[1].heizung_defekt;
     if (taste(k, SDL_SCANCODE_T, &vorher[6])) e1_sim.ersatz[0].triac_dauer_an = !e1_sim.ersatz[0].triac_dauer_an;
-    const bool plus = taste(k, SDL_SCANCODE_KP_PLUS, &vorher[7]) | taste(k, SDL_SCANCODE_EQUALS, &vorher[8]) |
-                      taste(k, SDL_SCANCODE_RIGHTBRACKET, &vorher[9]);
-    const bool minus = taste(k, SDL_SCANCODE_KP_MINUS, &vorher[10]) | taste(k, SDL_SCANCODE_MINUS, &vorher[11]);
+    /* Jede Taste einzeln abfragen (kein ||), damit alle ihren Zustand aktualisieren. */
+    bool plus = taste(k, SDL_SCANCODE_KP_PLUS, &vorher[7]);
+    plus = taste(k, SDL_SCANCODE_EQUALS, &vorher[8]) || plus;
+    plus = taste(k, SDL_SCANCODE_RIGHTBRACKET, &vorher[9]) || plus;
+    bool minus = taste(k, SDL_SCANCODE_KP_MINUS, &vorher[10]);
+    minus = taste(k, SDL_SCANCODE_MINUS, &vorher[11]) || minus;
     if (plus) tempo = tempo == 1u ? 10u : tempo == 10u ? 60u : 600u;
     if (minus) tempo = tempo == 600u ? 60u : tempo == 60u ? 10u : 1u;
     if (jetzt - letzter_titel >= 250u) {
