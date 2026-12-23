@@ -164,6 +164,29 @@ e1_ergebnis_t e1_kammer_starten(e1_kammer_t *k, int32_t soll_c100,
   return E1_ERG_OK;
 }
 
+e1_ergebnis_t e1_kammer_aendern(e1_kammer_t *k, int32_t soll_c100,
+                                uint32_t dauer_min) {
+  if (k->zustand != E1_KAMMER_TROCKNEN && k->zustand != E1_KAMMER_PAUSE) {
+    return E1_ERG_ZUSTAND;
+  }
+  if (soll_c100 < E1_SOLL_MIN_C100 || soll_c100 > E1_SOLL_MAX_C100 ||
+      dauer_min == 0 || dauer_min > E1_DAUER_MAX_MIN) {
+    return E1_ERG_PARAMETER;
+  }
+  k->soll_c100 = soll_c100;
+  k->rest_ms = dauer_min * 60000u;
+  /* Im Heizbetrieb wie beim Fortsetzen: Integral verwerfen (sonst heizt der
+   * Regler nach einer Absenkung mit der alten Leistung weiter), Rampe ab der
+   * Ist-Temperatur, Aufheizprüfung für den neuen Sollwert neu beginnen.
+   * Pausiert erledigt das e1_kammer_fortsetzen(). */
+  if (k->zustand == E1_KAMMER_TROCKNEN) {
+    e1_regler_reset(&k->regler);
+    e1_schutz_neustart(&k->schutz, k->letzter_zyklus_ms);
+    rampe_starten(k);
+  }
+  return E1_ERG_OK;
+}
+
 e1_ergebnis_t e1_kammer_pausieren(e1_kammer_t *k) {
   if (k->zustand != E1_KAMMER_TROCKNEN) return E1_ERG_ZUSTAND;
   k->zustand = E1_KAMMER_PAUSE;

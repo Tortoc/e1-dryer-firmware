@@ -81,6 +81,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Update nur, wenn keine Trocknung läuft.",
         [T_TEMP_SCHRITT] = "Temperaturschritt",
         [T_ZEIT_SCHRITT] = "Zeitschritt",
+        [T_TEMP_ZEIT] = "Temperatur & Zeit",
     },
     [E1_SPRACHE_EN] = {
         [T_BOX] = "Box",
@@ -148,6 +149,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Update only while no drying is running.",
         [T_TEMP_SCHRITT] = "Temperature step",
         [T_ZEIT_SCHRITT] = "Time step",
+        [T_TEMP_ZEIT] = "Temperature & time",
     },
 #if !defined(E1_SPI_SPRACHEN)
     [E1_SPRACHE_FR] = {
@@ -216,6 +218,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Mise à jour seulement sans séchage en cours.",
         [T_TEMP_SCHRITT] = "Pas de température",
         [T_ZEIT_SCHRITT] = "Pas de temps",
+        [T_TEMP_ZEIT] = "Température et durée",
     },
     [E1_SPRACHE_ES] = {
         [T_BOX] = "Caja",
@@ -283,6 +286,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Actualización solo sin secado en curso.",
         [T_TEMP_SCHRITT] = "Paso temp.",
         [T_ZEIT_SCHRITT] = "Paso de tiempo",
+        [T_TEMP_ZEIT] = "Temperatura y tiempo",
     },
     [E1_SPRACHE_IT] = {
         [T_BOX] = "Box",
@@ -350,6 +354,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Aggiornamento solo senza asciugatura in corso.",
         [T_TEMP_SCHRITT] = "Passo temperatura",
         [T_ZEIT_SCHRITT] = "Passo tempo",
+        [T_TEMP_ZEIT] = "Temperatura e tempo",
     },
     [E1_SPRACHE_PT] = {
         [T_BOX] = "Caixa",
@@ -417,6 +422,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Atualização apenas sem secagem ativa.",
         [T_TEMP_SCHRITT] = "Passo temperatura",
         [T_ZEIT_SCHRITT] = "Passo de tempo",
+        [T_TEMP_ZEIT] = "Temperatura e tempo",
     },
     [E1_SPRACHE_TR] = {
         [T_BOX] = "Kutu",
@@ -484,6 +490,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Güncelleme için kurutma durmalı.",
         [T_TEMP_SCHRITT] = "Sıcaklık adımı",
         [T_ZEIT_SCHRITT] = "Süre adımı",
+        [T_TEMP_ZEIT] = "Sıcaklık ve süre",
     },
     [E1_SPRACHE_CS] = {
         [T_BOX] = "Box",
@@ -551,6 +558,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Aktualizace jen bez probíhajícího sušení.",
         [T_TEMP_SCHRITT] = "Krok teploty",
         [T_ZEIT_SCHRITT] = "Krok času",
+        [T_TEMP_ZEIT] = "Teplota a čas",
     },
     [E1_SPRACHE_PL] = {
         [T_BOX] = "Komora",
@@ -618,6 +626,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Aktualizacja tylko bez trwającego suszenia.",
         [T_TEMP_SCHRITT] = "Krok temp.",
         [T_ZEIT_SCHRITT] = "Krok czasu",
+        [T_TEMP_ZEIT] = "Temperatura i czas",
     },
     [E1_SPRACHE_UK] = {
         [T_BOX] = "Бокс",
@@ -685,6 +694,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Оновлення лише без активного сушіння.",
         [T_TEMP_SCHRITT] = "Крок темп.",
         [T_ZEIT_SCHRITT] = "Крок часу",
+        [T_TEMP_ZEIT] = "Температура і час",
     },
     [E1_SPRACHE_EL] = {
         [T_BOX] = "Θήκη",
@@ -752,6 +762,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "Ενημέρωση μόνο χωρίς ενεργό στέγνωμα.",
         [T_TEMP_SCHRITT] = "Βήμα θερμ.",
         [T_ZEIT_SCHRITT] = "Βήμα χρόνου",
+        [T_TEMP_ZEIT] = "Θερμοκρασία & χρόνος",
     },
 #endif
 #if defined(E1_CJK)
@@ -822,6 +833,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "仅在未烘干时可更新。",
         [T_TEMP_SCHRITT] = "温度步长",
         [T_ZEIT_SCHRITT] = "时间步长",
+        [T_TEMP_ZEIT] = "温度/时间",
     },
     [E1_SPRACHE_JA] = {
         [T_BOX] = "ボックス",
@@ -889,6 +901,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "更新は乾燥中以外のときのみ可能です。",
         [T_TEMP_SCHRITT] = "温度ステップ",
         [T_ZEIT_SCHRITT] = "時間ステップ",
+        [T_TEMP_ZEIT] = "温度と時間",
     },
     [E1_SPRACHE_KO] = {
         [T_BOX] = "박스",
@@ -956,6 +969,7 @@ static const char *const texte[E1_SPRACHEN][T_TEXTE] = {
         [T_UPDATE_GESPERRT] = "업데이트는 건조 중이 아닐 때만 가능합니다.",
         [T_TEMP_SCHRITT] = "온도 단계",
         [T_ZEIT_SCHRITT] = "시간 단계",
+        [T_TEMP_ZEIT] = "온도/시간",
     },
 #endif
 };

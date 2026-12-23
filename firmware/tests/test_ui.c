@@ -1203,12 +1203,12 @@ static void test_schritte(void) {
 
   /* Am Display umstellen: 1 °C (Seite 1, Zeile 2), 10 min (Seite 1, Zeile 3) */
   e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
-  lv_obj_t *zeile = lv_obj_get_child(s.app.ui.inhalt, 2);
+  lv_obj_t *zeile = lv_obj_get_child(s.app.ui.inhalt, 3);
   PRUEFE(strcmp(lv_label_get_text(lv_obj_get_child(zeile, 0)), "Temperaturschritt") == 0);
   klick(lv_obj_get_child(zeile, 1));
   e1_kopflos_zeit(1);
   PRUEFE_GLEICH(s.app.ui.temp_schritt_c, 1);
-  zeile = lv_obj_get_child(s.app.ui.inhalt, 3);
+  zeile = lv_obj_get_child(s.app.ui.inhalt, 4);
   PRUEFE(strcmp(lv_label_get_text(lv_obj_get_child(zeile, 0)), "Zeitschritt") == 0);
   klick(lv_obj_get_child(zeile, 1));
   e1_kopflos_zeit(1);
@@ -1257,7 +1257,7 @@ static void test_schritte_fahrenheit(void) {
   PRUEFE_GLEICH(e1_ui_temp_schritt_grad(&s.app.ui), 10);
   /* Beschriftung der Auswahl folgt der Einheit */
   e1_ui_seite_zeigen(&s.app.ui, E1_SEITE_SYSTEM);
-  lv_obj_t *zeile = lv_obj_get_child(s.app.ui.inhalt, 2);
+  lv_obj_t *zeile = lv_obj_get_child(s.app.ui.inhalt, 3);
   PRUEFE(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_child(zeile, 1), 0)),
                 "5 \xC2\xB0" "F") == 0);
   PRUEFE(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_child(zeile, 2), 0)),
@@ -1514,6 +1514,92 @@ static void test_konsole_ereignisse(void) {
   PRUEFE(strstr(e1_sim.konsole_aus, "@E2 start\n") != NULL);
 }
 
+/* Nach Ablauf der Zeit (Zustand Fertig): Übernehmen schließt den Lauf ab und
+ * zeigt die neue Dauer, Start beginnt einen neuen Lauf mit ihr. */
+static void test_nach_fertig_einstellen(void) {
+  neu();
+  s.app.ui.vorgabe[0].dauer_min = 1;
+  starten(0);
+  e1_szenario_laufen(&s, 61000);
+  e1_ui_aktualisieren(&s.app.ui);
+  PRUEFE_GLEICH(s.app.kammer[0].zustand, E1_KAMMER_FERTIG);
+  PRUEFE_GLEICH(s.app.ui.dialog, E1_DIALOG_FERTIG);
+  klick(s.app.ui.dialog_knopf[0]);
+  PRUEFE_GLEICH(s.app.ui.dialog, E1_DIALOG_KEINER);
+  lang(s.app.ui.tab[0]);
+  PRUEFE(s.app.ui.einstellen_offen);
+  tippen(s.app.ui.plus[1], 3); /* 0:01 -> 1:30 (Raster 30 min) */
+  klick(s.app.ui.knopf_uebernehmen);
+  e1_kopflos_zeit(1);
+  PRUEFE(!s.app.ui.einstellen_offen);
+  PRUEFE_GLEICH(s.app.ui.vorgabe[0].dauer_min, 90);
+  PRUEFE_GLEICH(s.app.kammer[0].zustand, E1_KAMMER_BEREIT);
+  PRUEFE(strcmp(lv_label_get_text(s.app.ui.restzeit[0]), "01:30:00") == 0);
+  starten(0);
+  PRUEFE_GLEICH(s.app.kammer[0].zustand, E1_KAMMER_TROCKNEN);
+  PRUEFE_GLEICH(s.app.kammer[0].rest_ms, 90u * 60000u);
+}
+
+/* Während der Trocknung einstellen: Übernehmen gilt sofort, die Dauer als
+ * neue Restzeit; pausiert ebenso (Lauf bleibt pausiert). */
+static void test_im_lauf_einstellen(void) {
+  neu();
+  starten(0);
+  e1_szenario_laufen(&s, 60000);
+  PRUEFE_GLEICH(s.app.kammer[0].zustand, E1_KAMMER_TROCKNEN);
+  lang(s.app.ui.tab[0]);
+  PRUEFE(s.app.ui.einstellen_offen);
+  tippen(s.app.ui.plus[0], 2);  /* 50 -> 60 °C */
+  tippen(s.app.ui.minus[1], 4); /* 6:00 -> 4:00 */
+  klick(s.app.ui.knopf_uebernehmen);
+  e1_kopflos_zeit(1);
+  PRUEFE(!s.app.ui.einstellen_offen);
+  PRUEFE_GLEICH(s.app.kammer[0].zustand, E1_KAMMER_TROCKNEN);
+  PRUEFE_GLEICH(s.app.kammer[0].soll_c100, 6000);
+  PRUEFE(s.app.kammer[0].rest_ms <= 240u * 60000u && s.app.kammer[0].rest_ms > 239u * 60000u);
+  PRUEFE_GLEICH(s.app.ui.vorgabe[0].dauer_min, 240);
+  PRUEFE(strcmp(lv_label_get_text(s.app.ui.soll[0]), "Soll 60\xC2\xB0" "C") == 0);
+  PRUEFE(strcmp(lv_label_get_text(s.app.ui.restzeit[0]), "04:00:00") == 0);
+
+  aktion(s.app.ui.knopf_pause, 1);
+  PRUEFE_GLEICH(s.app.kammer[0].zustand, E1_KAMMER_PAUSE);
+  lang(s.app.ui.tab[0]);
+  tippen(s.app.ui.minus[1], 2); /* 4:00 -> 3:00 */
+  klick(s.app.ui.knopf_uebernehmen);
+  e1_kopflos_zeit(1);
+  PRUEFE_GLEICH(s.app.kammer[0].zustand, E1_KAMMER_PAUSE);
+  PRUEFE_GLEICH(s.app.kammer[0].rest_ms, 180u * 60000u);
+  PRUEFE(strcmp(lv_label_get_text(s.app.ui.restzeit[0]), "03:00:00") == 0);
+}
+
+/* Sichtbare Wege ins Einstellen-Overlay: Stift auf der Karte und
+ * „Box N“ unter Temperatur & Zeit auf Systemseite 1 (auch während des Laufs) */
+static void test_bearbeiten_wege(void) {
+  neu();
+  starten(1);
+  klick(s.app.ui.bearbeiten[1]);
+  PRUEFE(s.app.ui.einstellen_offen);
+  PRUEFE_GLEICH(s.app.ui.box, 1);
+  PRUEFE_GLEICH(s.app.ui.auswahl, 0); /* Stift wählt die Box nicht aus */
+  klick(s.app.ui.knopf_uebernehmen);
+  PRUEFE(!s.app.ui.einstellen_offen);
+
+  klick(s.app.ui.knopf_system);
+  PRUEFE_GLEICH(s.app.ui.gebaut, E1_SEITE_SYSTEM);
+  PRUEFE_GLEICH(s.app.ui.system_seite, 0);
+  PRUEFE(s.app.ui.system_einstellen[0] != NULL);
+  klick(s.app.ui.system_einstellen[0]);
+  PRUEFE_GLEICH(s.app.ui.gebaut, E1_SEITE_START);
+  PRUEFE(s.app.ui.einstellen_offen);
+  PRUEFE_GLEICH(s.app.ui.box, 0);
+  PRUEFE(s.app.ui.wert[0] != NULL);
+  PRUEFE(s.app.ui.system_einstellen[0] == NULL);
+  tippen(s.app.ui.plus[0], 1);
+  klick(s.app.ui.knopf_uebernehmen);
+  PRUEFE_GLEICH(s.app.ui.vorgabe[0].soll_c100, 5500);
+  PRUEFE_GLEICH(s.app.kammer[1].zustand, E1_KAMMER_TROCKNEN); /* Box 2 läuft weiter */
+}
+
 int main(void) {
   e1_kopflos_init();
   test_start_beide_fehler();
@@ -1551,6 +1637,9 @@ int main(void) {
   test_kalibrierung();
   test_startbild();
   test_einstellen_uebernehmen();
+  test_nach_fertig_einstellen();
+  test_im_lauf_einstellen();
+  test_bearbeiten_wege();
   test_vorlage_auswahl();
   test_sensor_nachholen();
   test_box_karte();

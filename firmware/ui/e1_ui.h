@@ -163,6 +163,7 @@ typedef struct {
   lv_obj_t *soll[E1_UI_KAMMERN];
   lv_obj_t *feuchte[E1_UI_KAMMERN];
   lv_obj_t *restzeit[E1_UI_KAMMERN];
+  lv_obj_t *bearbeiten[E1_UI_KAMMERN]; /* Stift auf der Karte: Einstellen-Overlay */
   lv_obj_t *knopf_start;
   lv_obj_t *knopf_pause;
   lv_obj_t *knopf_stopp;
@@ -186,6 +187,7 @@ typedef struct {
   lv_obj_t *knopf_kalibrieren;
   lv_obj_t *info_zeile; /* Firmware-Version (langer Druck: Diagnose) */
   lv_obj_t *wlan_wert;  /* Adresse des WLAN-Moduls (Seite 3) */
+  lv_obj_t *system_einstellen[E1_UI_KAMMERN]; /* Seite 1: Box N einstellen */
   lv_obj_t *system_seitenzahl;
   lv_obj_t *sprache_auswahl;
   lv_obj_t *startbild; /* Startbild-Ebene, NULL wenn nicht sichtbar */

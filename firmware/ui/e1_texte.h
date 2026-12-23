@@ -85,6 +85,7 @@ typedef enum {
   T_UPDATE_GESPERRT,
   T_TEMP_SCHRITT,
   T_ZEIT_SCHRITT,
+  T_TEMP_ZEIT, /* Systemseite 1: Einstellen-Fenster einer Box öffnen */
   T_TEXTE
 } e1_text_t;
 

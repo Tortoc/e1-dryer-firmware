@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:e8808272-13b6-5a58-9c4b-d65cb7f858f6",
+  "serialNumber": "urn:uuid:c0f31752-5ee5-5b30-b8f7-6d6fef49730c",
   "version": 1,
   "metadata": {
     "tools": {
@@ -17,7 +17,7 @@
       "type": "application",
       "bom-ref": "e1-dryer-firmware",
       "name": "e1-dryer-firmware",
-      "version": "0.21.0",
+      "version": "0.23.0",
       "licenses": [
         {
           "license": {
@@ -26,7 +26,7 @@
         }
       ],
       "description": "Open-source replacement firmware for the Chitu E1 filament dryer and its WiFi module",
-      "purl": "pkg:github/Tortoc/e1-dryer-firmware@v0.21.0",
+      "purl": "pkg:github/Tortoc/e1-dryer-firmware@v0.23.0",
       "externalReferences": [
         {
           "type": "vcs",
@@ -44,7 +44,7 @@
       "type": "firmware",
       "bom-ref": "firmware:e1_firmware",
       "name": "e1_firmware",
-      "version": "0.21.0",
+      "version": "0.23.0",
       "licenses": [
         {
           "license": {
@@ -58,7 +58,7 @@
       "type": "firmware",
       "bom-ref": "firmware:e1_bootloader",
       "name": "e1_bootloader",
-      "version": "0.21.0",
+      "version": "0.23.0",
       "licenses": [
         {
           "license": {
@@ -72,7 +72,7 @@
       "type": "firmware",
       "bom-ref": "firmware:e1_wlan",
       "name": "e1_wlan",
-      "version": "0.21.0",
+      "version": "0.23.0",
       "licenses": [
         {
           "license": {

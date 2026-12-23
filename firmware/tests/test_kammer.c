@@ -392,6 +392,45 @@ static void test_zeitueberlauf(void) {
   PRUEFE_GLEICH(s.k.zustand, E1_KAMMER_FERTIG);
 }
 
+/* Werte im laufenden Lauf ändern: Sollwert wirkt, Dauer wird neue Restzeit */
+static void test_aendern(void) {
+  sim_t s;
+  sim_init(&s, 25.0);
+  s.e.a = 0.5;
+  PRUEFE_GLEICH(e1_kammer_aendern(&s.k, 6000, 60), E1_ERG_ZUSTAND); /* Bereit */
+  PRUEFE_GLEICH(e1_kammer_starten(&s.k, 6000, 60), E1_ERG_OK);
+  sim_laufen(&s, 600000);
+  PRUEFE(fabs(s.e.t - 60.0) < 1.0);
+  PRUEFE_GLEICH(e1_kammer_aendern(&s.k, 3000, 60), E1_ERG_PARAMETER);
+  PRUEFE_GLEICH(e1_kammer_aendern(&s.k, 6000, 0), E1_ERG_PARAMETER);
+  PRUEFE_GLEICH(s.k.soll_c100, 6000);
+  /* absenken: Heizung sofort aus, Temperatur sinkt auf den neuen Wert */
+  PRUEFE_GLEICH(e1_kammer_aendern(&s.k, 4500, 240), E1_ERG_OK);
+  PRUEFE_GLEICH(s.k.zustand, E1_KAMMER_TROCKNEN);
+  PRUEFE_GLEICH(s.k.rest_ms, 240u * 60000u);
+  sim_zyklus(&s, true, true);
+  PRUEFE_GLEICH(s.aus.heizung_promille, 0);
+  PRUEFE_GLEICH(s.k.rest_ms, 240u * 60000u - ZYKLUS_MS);
+  sim_laufen(&s, 3600000);
+  PRUEFE(fabs(s.e.t - 45.0) < 1.0);
+  PRUEFE_GLEICH(s.k.zustand, E1_KAMMER_TROCKNEN); /* kein Fehler */
+  /* anheben: über die Rampe auf den neuen Wert */
+  PRUEFE_GLEICH(e1_kammer_aendern(&s.k, 7000, 240), E1_ERG_OK);
+  sim_laufen(&s, 900000);
+  PRUEFE(fabs(s.e.t - 70.0) < 1.0);
+  PRUEFE_GLEICH(s.k.zustand, E1_KAMMER_TROCKNEN);
+  /* pausiert: Werte gelten beim Fortsetzen */
+  PRUEFE_GLEICH(e1_kammer_pausieren(&s.k), E1_ERG_OK);
+  PRUEFE_GLEICH(e1_kammer_aendern(&s.k, 5000, 30), E1_ERG_OK);
+  PRUEFE_GLEICH(s.k.zustand, E1_KAMMER_PAUSE);
+  PRUEFE_GLEICH(s.k.rest_ms, 30u * 60000u);
+  sim_laufen(&s, 60000);
+  PRUEFE_GLEICH(s.k.rest_ms, 30u * 60000u);
+  PRUEFE_GLEICH(e1_kammer_fortsetzen(&s.k), E1_ERG_OK);
+  sim_laufen(&s, 30u * 60000u);
+  PRUEFE_GLEICH(s.k.zustand, E1_KAMMER_FERTIG);
+}
+
 int main(void) {
   test_normaler_lauf();
   test_heizung_faellt_aus();
@@ -410,5 +449,6 @@ int main(void) {
   test_zu_heiss_im_leerlauf();
   test_luefter_ohne_messung();
   test_fortsetzen_ohne_integral();
+  test_aendern();
   return pruefung_ende("test_kammer");
 }

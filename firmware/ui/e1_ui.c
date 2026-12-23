@@ -602,6 +602,14 @@ static void bei_box_karte(lv_event_t *e) {
   }
 }
 
+/* Stift auf der Karte bzw. „Box N“ auf Systemseite 1: Einstellen-Overlay
+ * dieser Box über der Startseite öffnen */
+static void bei_bearbeiten(lv_event_t *e) {
+  e1_ui_t *ui = lv_event_get_user_data(e);
+  seite_anfordern(ui, E1_SEITE_START);
+  einstellen_oeffnen(ui, index_von(e));
+}
+
 /* Start, Pause, Stopp unten: kurz für die ausgewählte Box, wenn dort
  * möglich, sonst (und lang gedrückt) Auswahl Box 1 / Box 2 / Beide */
 static void bei_aktion(lv_event_t *e) {
@@ -694,6 +702,10 @@ static void seite_start_bauen(e1_ui_t *ui, lv_obj_t *s) {
     lv_obj_set_pos(c, 14, 176);
     ui->restzeit[i] = text(k, &e1_schrift_28, F_TEXT, "");
     lv_obj_set_pos(ui->restzeit[i], 14, 194);
+    /* Stift rechts neben der Restzeit: sichtbarer Weg ins Einstellen-Overlay
+     * (der lange Druck auf die Karte bleibt als Abkürzung) */
+    ui->bearbeiten[i] = knopf(k, KARTE_B - 12 - 56, 176, 56, 48, F_KNOPF, &e1_schrift_28,
+                              LV_SYMBOL_EDIT, bei_bearbeiten, ui, i);
     ui->tab[i] = k;
   }
 
@@ -872,7 +884,8 @@ static void einstellen_schliessen(e1_ui_t *ui) {
 
 static void bei_einstellen_zu(lv_event_t *e) { einstellen_schliessen(lv_event_get_user_data(e)); }
 
-/* Übernehmen: Werte als Vorgabe dieser Box setzen (ohne Start), schließen */
+/* Übernehmen: Werte als Vorgabe dieser Box setzen (ohne Start), schließen;
+ * ein laufender oder pausierter Lauf übernimmt sie sofort */
 static void bei_uebernehmen(lv_event_t *e) {
   e1_ui_t *ui = lv_event_get_user_data(e);
   const e1_ui_vorgabe_t *v = &ui->entwurf;
@@ -882,6 +895,17 @@ static void bei_uebernehmen(lv_event_t *e) {
     return;
   }
   ui->vorgabe[ui->box] = *v;
+  e1_kammer_t *k = ui->kammer[ui->box];
+  if (k->zustand == E1_KAMMER_TROCKNEN || k->zustand == E1_KAMMER_PAUSE) {
+    /* Laufender Lauf: Werte gelten sofort, die Dauer als neue Restzeit. */
+    (void)e1_kammer_aendern(k, v->soll_c100, v->dauer_min); /* oben geprüft */
+    befehl_fertig(ui, ui->box);
+  } else if (k->zustand == E1_KAMMER_FERTIG) {
+    /* Abgelaufener Lauf: neue Werte schließen ihn ab (Bereit), sonst zeigt
+     * die Karte weiter „Fertig“ mit 00:00:00 statt der neuen Dauer. */
+    e1_kammer_stoppen(k);
+    befehl_fertig(ui, ui->box);
+  }
   einstellen_schliessen(ui);
   anzeige_auffrischen(ui);
 }
@@ -1372,17 +1396,27 @@ static void bei_system_blaettern(lv_event_t *e) {
   spaeter(ui);
 }
 
-/* Blätterseite 1: Temperatureinheit, Temperatur- und Zeitschritt */
+/* Blätterseite 1: Einstellen (Temperatur & Zeit), Temperatureinheit,
+ * Temperatur- und Zeitschritt */
 static void system_seite_einheit(e1_ui_t *ui, lv_obj_t *s) {
-  lv_obj_t *z = system_zeile(s, 42, tx(ui, T_EINHEIT), PAAR_X(72));
+  /* Temperatur und Zeit einer Box zuerst: führt zum Einstellen-Overlay (wer
+   * es unter System sucht, findet es so auch hier) */
+  lv_obj_t *z = system_zeile(s, 42, tx(ui, T_TEMP_ZEIT), PAAR_X(88));
+  for (unsigned i = 0; i < E1_UI_KAMMERN; ++i) {
+    char name[24];
+    lv_snprintf(name, sizeof name, "%s %u", tx(ui, T_BOX), i + 1u);
+    ui->system_einstellen[i] = knopf(z, PAAR_X(88) + (int32_t)i * (88 + 4), 6, 88, 36, F_KNOPF,
+                                     &e1_schrift_20, name, bei_bearbeiten, ui, i);
+  }
+  z = system_zeile(s, 96, tx(ui, T_EINHEIT), PAAR_X(72));
   auswahl_paar(ui, z, 72, GRAD "C", GRAD "F", !ui->fahrenheit, bei_einheit, 0, 1);
   /* fein/grob in der Anzeige-Einheit: 1/5 °C bzw. 5/10 °F */
-  z = system_zeile(s, 96, tx(ui, T_TEMP_SCHRITT), PAAR_X(72));
+  z = system_zeile(s, 150, tx(ui, T_TEMP_SCHRITT), PAAR_X(72));
   auswahl_paar(ui, z, 72, ui->fahrenheit ? "5 " GRAD "F" : "1 " GRAD "C",
                ui->fahrenheit ? "10 " GRAD "F" : "5 " GRAD "C", ui->temp_schritt_c == 1u,
                bei_temp_schritt, 0, 1);
   /* breitere Knöpfe, damit „30 min“ in 20 px passt */
-  z = system_zeile(s, 150, tx(ui, T_ZEIT_SCHRITT), PAAR_X(88));
+  z = system_zeile(s, 204, tx(ui, T_ZEIT_SCHRITT), PAAR_X(88));
   auswahl_paar(ui, z, 88, "10 min", "30 min", ui->zeit_schritt_min == 10u, bei_zeit_schritt, 0,
                1);
 }
@@ -1486,6 +1520,7 @@ static void seiten_zeiger_loeschen(e1_ui_t *ui) {
   }
   for (unsigned i = 0; i < E1_UI_KAMMERN; ++i) {
     ui->ist[i] = ui->soll[i] = ui->feuchte[i] = ui->restzeit[i] = NULL;
+    ui->bearbeiten[i] = ui->system_einstellen[i] = NULL;
   }
   ui->knopf_start = ui->knopf_pause = ui->knopf_stopp = NULL;
   ui->knopf_system = ui->knopf_home = NULL;

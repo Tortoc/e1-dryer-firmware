@@ -13,7 +13,7 @@ spec.loader.exec_module(modul)
 sprachen, namen, original = modul.quelltexte()
 paket = modul.packen(original)
 assert modul.pruefen(paket) == original
-assert len(sprachen) == 11 and len(namen) == 65
+assert len(sprachen) == 11 and len(namen) == 66
 
 
 def ablehnen(p):

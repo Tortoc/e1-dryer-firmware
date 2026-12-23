@@ -75,8 +75,9 @@ auch per USB-Stick.
 Eigene Elemente statt der Chitu-Grafiken, ohne Navigationsleiste.
 Startseite: Box 1 und Box 2 nebeneinander als Karten über die ganze Breite
 (oben Name und Status gleich groß – 20 px, in Sprachen mit zu langen
-Statustexten beide 14 px –, Ist, Soll, Feuchte, Restzeit h:m:s; langer Druck
-öffnet das Einstellen-Overlay für diese Box), darunter vier gleich breite Knöpfe:
+Statustexten beide 14 px –, Ist, Soll, Feuchte, Restzeit h:m:s; der
+Stift-Knopf neben der Restzeit oder ein langer Druck auf die Karte öffnet das
+Einstellen-Overlay für diese Box), darunter vier gleich breite Knöpfe:
 Start, Pause und Stopp für beide Boxen und rechts das Zahnrad (Seite
 System; dort sitzt an derselben Stelle Home zurück zur Startseite). Kurzes
 Antippen einer Karte wählt die Box aus (blauer Rahmen; erneut antippen hebt die
@@ -88,7 +89,9 @@ bricht ab), wählbar ist nur, wofür die
 Aktion möglich ist (Start setzt pausierte Läufe fort; schlägt ein Start
 fehl, z. B. ohne Box, folgt ein Hinweis). Einstellen-Overlay (über der
 Startseite, Titel „Box N“ mit ✕ = verwerfen; „Übernehmen“ setzt die Vorgabe
-dieser Box ohne Start und schließt;
+dieser Box ohne Start und schließt, bei laufendem oder pausiertem Lauf
+gelten Temperatur und Dauer sofort, die Dauer als neue Restzeit;
+nach Ablauf („Fertig“) wird die Box wieder „Bereit“;
 oben die Voreinstellung mit ‹ › (im Kreis, setzt Temperatur und Dauer; passen
 die Werte zu keiner Voreinstellung, steht dort „Benutzerdefiniert“;
 Voreinstellungen sind eigene Richtwerte nach Hersteller-/Fachangaben,
@@ -106,7 +109,9 @@ grau hinterlegt und wird von der ersten Ziffer ersetzt, ✓ nur im erlaubten
 Bereich (Temperatur in der Anzeige-Einheit, bei °F 95–176; Dauer bis vier
 Ziffern als h:mm, die letzten zwei sind die Minuten, 0:01–99:59; ein Wert
 außerhalb steht rot), ohne Schrittraster; der Wert gilt erst mit „Übernehmen“). Seite System (Zahnrad, drei Blätterseiten, unten ‹ 1/3 › und Home; das
-Zahnrad öffnet immer Seite 1): 1. Temperatureinheit °C/°F – Standard °C,
+Zahnrad öffnet immer Seite 1): 1. Temperatur & Zeit mit „Box 1“/„Box 2“
+(öffnet das Einstellen-Overlay dieser Box über der Startseite),
+Temperatureinheit °C/°F – Standard °C,
 Temperaturschritt fein/grob – Standard grob, d. h. 5 °C bzw. bei Anzeige in
 °F 10 °F (fein: 1 °C bzw. 5 °F; die Beschriftung folgt der Einheit; gilt
 auch für die Weboberfläche), Zeitschritt 10/30 min – Standard 30 min (gilt

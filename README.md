@@ -14,6 +14,14 @@ MQTT/Home Assistant integration and over-the-air updates for the dryer.
 > unattended while testing. This project comes with **no warranty** (see
 > GPL-3.0, sections 15–16).
 
+> **Disclaimer.** Modifying your dryer – opening it, installing this
+> firmware, the WiFi module or any other change described here – is done
+> entirely **at your own risk and responsibility**. The authors and
+> contributors accept **no liability** for any damage resulting from it,
+> including damage to the device, other property, injury, fire or data
+> loss, and for any loss of warranty or guarantee from the manufacturer or
+> seller. If you are not sure you can do the work safely, do not do it.
+
 This project is not affiliated with, endorsed by or supported by Chitu
 Systems. "Chitu" and "E1" are used only to name the hardware this firmware
 is built for. The original firmware is not included in this repository.

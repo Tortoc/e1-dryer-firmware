@@ -113,6 +113,10 @@ e1_ausgaenge_t e1_kammer_zyklus(e1_kammer_t *k, uint32_t jetzt_ms,
 
 e1_ergebnis_t e1_kammer_starten(e1_kammer_t *k, int32_t soll_c100,
                                 uint32_t dauer_min);
+/* Laufenden oder pausierten Lauf ändern: neuer Sollwert, dauer_min wird die
+ * neue Restzeit ab jetzt. */
+e1_ergebnis_t e1_kammer_aendern(e1_kammer_t *k, int32_t soll_c100,
+                                uint32_t dauer_min);
 e1_ergebnis_t e1_kammer_pausieren(e1_kammer_t *k);
 e1_ergebnis_t e1_kammer_fortsetzen(e1_kammer_t *k);
 e1_ergebnis_t e1_kammer_stoppen(e1_kammer_t *k);
